@@ -114,7 +114,8 @@
     .avatar[data-photo]::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background-image: var(--avatar-photo); background-size: cover; background-position: center; filter: grayscale(1); z-index: 0; }
     .avatar-dot { position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%; background: rgba(255, 255, 255, 0.45); border: 2px solid #000; z-index: 2; transition: background-color 0.3s ease, box-shadow 0.3s ease; }
     .avatar-dot.ok { background: var(--ios-green); box-shadow: 0 0 6px rgba(48, 209, 88, 0.72); }
-    .avatar-dot.expired { background: var(--ios-red); box-shadow: 0 0 7px rgba(255, 69, 58, 0.85); animation: pulse 1.6s infinite; }
+    .avatar-dot.expired,
+    .avatar-dot.forbidden { background: var(--ios-red); box-shadow: 0 0 7px rgba(255, 69, 58, 0.85); animation: pulse 1.6s infinite; }
     .avatar-dot.cache,
     .avatar-dot.offline { background: var(--ios-orange); box-shadow: 0 0 6px rgba(255, 159, 10, 0.72); }
     .user-title-row { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
@@ -150,9 +151,10 @@
       backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
       display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 500;
       opacity: 0; pointer-events: none; transition: transform 0.25s var(--spring-press), opacity 0.25s ease;
+      max-width: calc(100vw - 32px); text-align: center;
     }
     #ptr-pill.show { opacity: 1; }
-    .spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.2); border-top-color: #FFFFFF; animation: spin 0.75s linear infinite; }
+    .spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.2); border-top-color: #FFFFFF; animation: spin 0.75s linear infinite; flex-shrink: 0; }
     @keyframes spin { to { transform: rotate(360deg); } }
 
     .main-content { flex: 1; padding: 6px 16px calc(114px + var(--safe-bottom)); display: flex; flex-direction: column; gap: 14px; }
@@ -278,11 +280,26 @@
     .mark-3 { background: transparent; border: 1.5px dashed #bbb; color: #ddd; }
     .mark-2 { background: transparent; border: 3px double #999; color: #bbb; }
 
+    .week-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .week-nav-label { font-size: 12.5px; font-weight: 600; color: rgba(255, 255, 255, 0.86); text-align: center; flex: 1; padding: 6px 8px; border-radius: 999px; }
+    .week-nav-label:active { opacity: 0.65; }
+    .week-nav-btn {
+      width: 32px; height: 32px; border-radius: 50%;
+      background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.14);
+      display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; color: #fff;
+      transition: transform 0.2s var(--spring-press), opacity 0.2s ease;
+    }
+    .week-nav-btn:disabled { opacity: 0.26; pointer-events: none; }
+    .week-nav-btn:active { transform: scale(0.92); background: rgba(255, 255, 255, 0.16); }
+
     .day-strip { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0; }
-    .day-chip { flex: 0 0 56px; height: 68px; border-radius: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; transition: all 0.2s ease; }
+    .day-chip { flex: 0 0 56px; height: 70px; border-radius: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; transition: all 0.2s ease; }
     .day-chip::before { left: 10px; right: 10px; }
     .day-chip.active { background: #FFFFFF; color: #000000; border-color: #FFFFFF; box-shadow: inset 0 1px 0 #FFFFFF, 0 8px 24px rgba(255, 255, 255, 0.20); }
     .day-chip.active::before { content: none; }
+    .day-dot { width: 4px; height: 4px; border-radius: 50%; background: rgba(255, 255, 255, 0.48); margin-top: 2px; }
+    .day-chip.active .day-dot { background: rgba(0, 0, 0, 0.55); }
+    .day-dot.empty { opacity: 0; }
 
     .hw-check { width: 24px; height: 24px; border-radius: 50%; border: 1.8px solid rgba(255, 255, 255, 0.34); display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all 0.22s ease; }
     .hw-check.done { background: #FFFFFF; border-color: #FFFFFF; color: #000000; }
@@ -356,6 +373,29 @@
     .sheet-topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
     .sheet-title { font-size: 19px; font-weight: 700; letter-spacing: -0.02em; flex: 1; }
 
+    .marks-history { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; max-height: 220px; overflow-y: auto; }
+    .marks-history-head { font-size: 11px; font-weight: 600; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.04em; margin-top: 14px; margin-bottom: 6px; }
+    .mark-hist-row {
+      display: flex; align-items: flex-start; gap: 12px;
+      padding: 9px 11px; border-radius: 14px;
+      background: rgba(255, 255, 255, 0.045); border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .mark-hist-meta { min-width: 0; flex: 1; }
+    .mark-hist-title { font-size: 12.5px; font-weight: 600; color: #FFFFFF; line-height: 1.25; word-break: break-word; }
+    .mark-hist-sub { font-size: 11.5px; color: var(--text-dim); margin-top: 2px; line-height: 1.3; word-break: break-word; }
+    .mark-hist-comment {
+      font-size: 11.5px; color: rgba(255, 255, 255, 0.80); margin-top: 4px; line-height: 1.3;
+      padding-left: 8px; border-left: 2px solid rgba(255, 255, 255, 0.28); word-break: break-word;
+    }
+    .virtual-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .virtual-chip {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 10px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.22);
+      font-size: 12px; font-weight: 600; color: #fff;
+    }
+    .virtual-chip:active { opacity: 0.65; }
+
     .form-input { width: 100%; padding: 12px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16); color: #FFFFFF; font-size: 14px; font-family: inherit; outline: none; }
     .form-input:focus { border-color: #fff; }
     .primary-btn { width: 100%; height: 46px; border-radius: 999px; background: #fff; color: #000; font-size: 15px; font-weight: 600; transition: transform 0.2s var(--spring-press); }
@@ -408,7 +448,6 @@
     /* Анимация новой оценки v2 */
     .gfx{position:absolute;inset:0;z-index:5;overflow:hidden;border-radius:inherit;background:#050505;cursor:pointer;isolation:isolate;touch-action:none}
     .gfx.g3 .num span,.gfx.g4 .num span{animation:none}
-    .gfx.g3 .pill,.gfx.g4 .pill{margin-top:14px}
     .gfx .subj{position:absolute;left:0;right:0;bottom:24px;color:#fff;text-align:center;font-size:21px;font-weight:800;text-shadow:0 2px 12px #000;animation:gfx-subj 2.9s .2s ease both;pointer-events:none}
     @keyframes gfx-subj{0%{opacity:0;transform:translateY(14px)}18%,82%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-10px)}}
     .gfx canvas{position:absolute;inset:0;width:100%;height:100%}
@@ -417,17 +456,12 @@
     .gfx .num{position:relative;font-size:132px;font-weight:900;line-height:.95;animation:gfx-num .7s 3.55s cubic-bezier(.2,1.4,.35,1) both}
     .gfx .num span{display:block;text-shadow:0 10px 44px rgba(0,0,0,.4);animation:gfx-float 2.8s 1.3s ease-in-out infinite}
     .gfx.g2 .num{animation:gfx-drop .7s 3.55s cubic-bezier(.3,1.3,.5,1) both}
-    .gfx .pill{padding:10px 22px;border-radius:999px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.22);font-size:14px;font-weight:700;white-space:pre;animation:gfx-up .8s 1.4s cubic-bezier(.16,1,.3,1) both}
-    .gfx .pill b{display:inline-block;animation:gfx-letter .55s cubic-bezier(.2,1.2,.4,1) both}
-    .gfx .note{font-size:13px;opacity:.9;animation:gfx-up .8s 1.85s cubic-bezier(.16,1,.3,1) both}
     .gfx .line{position:absolute;left:32%;right:32%;bottom:12px;height:3px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden}
     .gfx .line:after{content:"";position:absolute;inset:0;background:#fff;transform-origin:left;animation:gfx-line var(--dur) linear both}
     .gfx-ping{animation:gfx-ping .6s cubic-bezier(.2,1.4,.4,1)}
     @keyframes gfx-num{0%{opacity:0;transform:scale(1.35)}35%{opacity:1}100%{opacity:1;transform:none}}
     @keyframes gfx-drop{0%{opacity:0;transform:scale(1.15)}35%{opacity:1}100%{opacity:1;transform:none}}
     @keyframes gfx-float{50%{transform:translateY(-5px)}}
-    @keyframes gfx-up{from{opacity:0;transform:translateY(20px)}}
-    @keyframes gfx-letter{from{opacity:0;transform:translateY(10px) scale(.7)}}
     @keyframes gfx-line{from{transform:scaleX(0)}}
     @keyframes gfx-ping{40%{transform:scale(1.25)}}
   </style>
@@ -559,6 +593,8 @@
         'Черчение': { svg: '<path d="M4 20L19 5l1 1L5 21H4v-1z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" fill="none"/><path d="M14 6l4 4" stroke="currentColor" stroke-width="1.5"/>' }
       };
       var CHEVRON_SVG = '<span class="chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></span>';
+      var PREV_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 6l-6 6 6 6"/></svg>';
+      var NEXT_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>';
       var CLOSE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M18 6L6 18M6 6l12 12"/></svg>';
       var CHECK_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5L20 7"/></svg>';
 
@@ -601,12 +637,16 @@
       var WEATHER_META = { snow: { label: 'Снег', desc: 'Снегопад' }, rain: { label: 'Дождь', desc: 'Дождь' }, sparks: { label: 'Искры', desc: 'Новогодний режим' }, off: { label: 'Ясно', desc: 'Без осадков' } };
       var DAYS = ['ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ'];
       var DAY_NAMES = { 'ПН': 'понедельник', 'ВТ': 'вторник', 'СР': 'среда', 'ЧТ': 'четверг', 'ПТ': 'пятница', 'СБ': 'суббота' };
+      var CALC_GOALS = [4, 4.5, 4.75];
+      var CALC_WEIGHTS = [1, 2, 3, 4];
 
       var state = {
-        activeTab: 'diary', shownTab: 'diary', pendingRender: false, heroView: 'today', dayMode: 'evening', selectedDay: 'ПН', particlesMode: 'snow',
-        timerSeconds: 0, lessonTotal: 2400, sliderIndex: 0, calcSubjectIdx: 0, calcWeight: 1, calcVirtual: [], activeSheet: null,
-        status: 'loading', sessionStatus: 'loading', error: '', notice: '', demo: false, hwArchiveOpen: false, hwFilter: 'all',
-        schedule: {}, homework: [], grades: [], stats: {}, skips: { total: 0, excused: 0, unexcused: 0 }, weather: null,
+        activeTab: 'diary', shownTab: 'diary', pendingRender: false, heroView: 'today', dayMode: 'evening',
+        selectedDay: 'ПН', selectedDate: '', weekOffset: 0, particlesMode: 'snow',
+        timerSeconds: 0, lessonTotal: 2400, sliderIndex: 0, calcSubjectIdx: 0, calcWeight: 1, calcVirtual: [],
+        activeSheet: null, editingNoteKey: '',
+        status: 'loading', sessionStatus: 'loading', error: '', demo: false, hwArchiveOpen: false, hwFilter: 'all',
+        schedule: {}, scheduleByDate: {}, homework: [], grades: [], stats: {}, skips: { total: 0, excused: 0, unexcused: 0 }, weather: null,
         done: {}, goals: {}, local: [], notes: {}, info: { mode: 'evening', left: 0, total: 2400 }
       };
       var SLIDES = [];
@@ -618,25 +658,102 @@
       function writeStore(name, value) { try { localStorage.setItem(storeKey(name), JSON.stringify(value)); } catch (e) {} }
       function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
       function isoDate(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
-      function addDays(n) { var d = new Date(); d.setDate(d.getDate() + n); return isoDate(d); }
-      function shortDate(s) { var d = new Date(String(s).slice(0, 10) + 'T12:00'); return isNaN(d) ? '' : d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }).replace('.', ''); }
+      function parseIsoDate(s) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || ''));
+        if (!m) return null;
+        return new Date(+m[1], +m[2] - 1, +m[3], 12, 0, 0);
+      }
+      function addDays(n, baseDateStr) {
+        var d = baseDateStr ? (parseIsoDate(baseDateStr) || new Date()) : new Date();
+        d.setDate(d.getDate() + n);
+        return isoDate(d);
+      }
+      function mondayIso(offsetWeeks) {
+        var d = new Date();
+        d.setHours(12, 0, 0, 0);
+        var diff = -((d.getDay() + 6) % 7) + (offsetWeeks || 0) * 7;
+        d.setDate(d.getDate() + diff);
+        return isoDate(d);
+      }
+      function weekdayKey(dateStr) {
+        var d = parseIsoDate(dateStr);
+        if (!d) return null;
+        var wd = d.getDay();
+        return wd >= 1 && wd <= 6 ? DAYS[wd - 1] : null;
+      }
+      function shortDate(s) {
+        var d = parseIsoDate(s);
+        return (!d || isNaN(d)) ? '' : d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }).replace('.', '');
+      }
       function minutes(t) { var p = String(t || '').split(':'); return (+p[0] || 0) * 60 + (+p[1] || 0); }
+      function normalizeGoal(val) {
+        var n = Number(val);
+        return CALC_GOALS.indexOf(n) >= 0 ? n : 4.5;
+      }
+      function validateParticlesMode(mode) {
+        return WEATHER_MODES.indexOf(mode) >= 0 ? mode : 'snow';
+      }
 
       function mockData() {
-        var names = ['Алгебра', 'Физика', 'История', 'Русский язык'], schedule = {};
-        var monday = -((new Date().getDay() + 6) % 7);
+        var names = ['Алгебра', 'Физика', 'История', 'Русский язык'], schedule = {}, scheduleByDate = {};
+        var thisMon = mondayIso(0);
         DAYS.forEach(function (d, i) {
-          schedule[d] = i > 4 ? [] : names.map(function (n, j) {
-            return { subject: n, start: ['08:30', '09:25', '10:30', '11:25'][j], end: ['09:15', '10:10', '11:15', '12:10'][j], room: '30' + (j + 1), teacher: 'Преподаватель', theme: 'Демо-тема', date: addDays(monday + i), skipped: false, skip_reason: '' };
+          var ds = addDays(i, thisMon);
+          var list = i > 4 ? [] : names.map(function (n, j) {
+            return {
+              subject: n,
+              start: ['08:30', '09:25', '10:30', '11:25'][j],
+              end: ['09:15', '10:10', '11:15', '12:10'][j],
+              room: '30' + (j + 1),
+              teacher: 'Преподаватель',
+              theme: 'Демо-тема',
+              date: ds,
+              skipped: false,
+              skip_reason: ''
+            };
+          });
+          schedule[d] = list;
+          scheduleByDate[ds] = list;
+        });
+        var nextMon = mondayIso(1);
+        DAYS.forEach(function (d, i) {
+          var ds = addDays(i, nextMon);
+          scheduleByDate[ds] = i > 4 ? [] : names.slice().reverse().map(function (n, j) {
+            return {
+              subject: n,
+              start: ['08:30', '09:25', '10:30', '11:25'][j],
+              end: ['09:15', '10:10', '11:15', '12:10'][j],
+              room: '20' + (j + 1),
+              teacher: 'Преподаватель',
+              theme: 'Тема следующей недели',
+              date: ds,
+              skipped: false,
+              skip_reason: ''
+            };
           });
         });
+        var types = ['Контрольная работа', 'Ответ на уроке', 'Самостоятельная', 'Домашняя работа'];
+        var comments = ['Отличное решение у доски', '', 'Немного поторопился во 2-м номере', 'Аккуратно оформлено'];
         return {
           schedule: schedule,
+          schedule_by_date: scheduleByDate,
           homework: [{ id: 'm1', subject: 'Алгебра', description: 'Демо-задание на завтра', issue_date: addDays(-1), plan_ready_date: addDays(1), materials: [] }],
-          grades: names.map(function (n, i) { return { id: 'g' + i, subject: n, value: String(5 - (i % 2)), value2: null, weight: i === 0 ? 4 : 1, date: addDays(-i), work_type: 'Ответ на уроке', work_name: '', comment: '' }; }),
-          stats: { 'Алгебра': { avg: 4.5, count: 1, need_for_5: 0, need_for_4: 0, borderline: false } },
+          grades: names.map(function (n, i) {
+            return {
+              id: 'g' + i,
+              subject: n,
+              value: String(5 - (i % 2)),
+              value2: null,
+              weight: i === 0 ? 4 : (i === 2 ? 2 : 1),
+              date: addDays(-i),
+              work_type: types[i],
+              work_name: i === 0 ? 'КР №2' : '',
+              comment: comments[i]
+            };
+          }),
+          stats: { 'Алгебра': { avg: 5.0, count: 1, need_for_5: 0, need_for_4: 0, borderline: false } },
           skips: { total: 0, excused: 0, unexcused: 0 },
-          weather: { temp: -5, description: 'Снег', code: 71 }
+          weather: { temp: -5, description: 'Снег', code: 71, city: 'Воронеж' }
         };
       }
 
@@ -646,7 +763,19 @@
         var abort = new AbortController(), timer = setTimeout(function () { abort.abort(); }, 70000);
         try {
           var res = await fetch(API_BASE_URL + '/api/diary', { headers: { 'X-Telegram-Init-Data': initData }, signal: abort.signal, cache: 'no-store' });
-          if (res.status === 401) { var e401 = new Error('Сессия Госуслуг истекла, обновите куки'); e401.auth = true; throw e401; }
+          if (res.status === 401) {
+            var e401 = new Error('Сессия Госуслуг истекла, обновите куки');
+            e401.auth = true;
+            throw e401;
+          }
+          if (res.status === 403) {
+            var detail = '';
+            try { var errBody = await res.json(); detail = String((errBody && errBody.detail) || ''); } catch (ignore) {}
+            var isExpiredInit = /expired|auth_date/i.test(detail);
+            var e403 = new Error(isExpiredInit ? 'Доступ устарел — перезапустите приложение' : 'Доступ запрещён — проверьте ALLOWED_USER_ID');
+            e403.forbidden = true;
+            throw e403;
+          }
           if (!res.ok) throw new Error('Сервер ответил ошибкой ' + res.status);
           var data = await res.json();
           if (!data || !data.schedule || !Array.isArray(data.homework) || !Array.isArray(data.grades)) throw new Error('Неожиданный формат данных');
@@ -661,20 +790,76 @@
       function applyData(data) {
         state.schedule = {};
         DAYS.forEach(function (d) {
-          state.schedule[d] = (data.schedule[d] || []).slice().sort(function (a, b) { return minutes(a.start) - minutes(b.start); });
+          state.schedule[d] = (data.schedule[d] || []).map(function (l) {
+            var copy = Object.assign({}, l);
+            if (copy.date) copy.date = String(copy.date).slice(0, 10);
+            return copy;
+          }).sort(function (a, b) { return minutes(a.start) - minutes(b.start); });
         });
+
+        var byDate = {};
+        if (data.schedule_by_date && typeof data.schedule_by_date === 'object') {
+          Object.keys(data.schedule_by_date).forEach(function (ds) {
+            var key = String(ds).slice(0, 10);
+            byDate[key] = (data.schedule_by_date[ds] || []).map(function (l) {
+              var copy = Object.assign({}, l);
+              copy.date = String(copy.date || key).slice(0, 10);
+              return copy;
+            }).sort(function (a, b) { return minutes(a.start) - minutes(b.start); });
+          });
+        } else {
+          DAYS.forEach(function (d) {
+            (state.schedule[d] || []).forEach(function (l) {
+              if (!l.date) return;
+              (byDate[l.date] || (byDate[l.date] = [])).push(l);
+            });
+          });
+          Object.keys(byDate).forEach(function (ds) {
+            byDate[ds].sort(function (a, b) { return minutes(a.start) - minutes(b.start); });
+          });
+        }
+        state.scheduleByDate = byDate;
+
         state.stats = data.stats || {};
         state.skips = data.skips || { total: 0, excused: 0, unexcused: 0 };
         state.weather = data.weather || state.weather;
 
         var bySubject = {};
         data.grades.slice().sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); }).forEach(function (g) {
-          var s = bySubject[g.subject] || (bySubject[g.subject] = { subject: g.subject, marks: [], other: [], goal: state.goals[g.subject] });
+          var s = bySubject[g.subject] || (bySubject[g.subject] = {
+            subject: g.subject,
+            marks: [],
+            other: [],
+            goal: normalizeGoal(state.goals[g.subject])
+          });
+          var cleanDate = String(g.date || '').slice(0, 10);
+          var meta = {
+            date: cleanDate,
+            work_type: g.work_type || '',
+            work_name: g.work_name || '',
+            comment: g.comment || ''
+          };
           [g.value, g.value2].forEach(function (raw) {
             if (raw == null || raw === '') return;
             var v = Number(raw);
-            if (v >= 1 && v <= 5 && v % 1 === 0) s.marks.push({ v: v, w: Number(g.weight) || 1, date: g.date });
-            else s.other.push({ v: raw, date: g.date });
+            if (v >= 1 && v <= 5 && v % 1 === 0) {
+              s.marks.push({
+                v: v,
+                w: Number(g.weight) || 1,
+                date: meta.date,
+                work_type: meta.work_type,
+                work_name: meta.work_name,
+                comment: meta.comment
+              });
+            } else {
+              s.other.push({
+                v: raw,
+                date: meta.date,
+                work_type: meta.work_type,
+                work_name: meta.work_name,
+                comment: meta.comment
+              });
+            }
           });
         });
         state.grades = Object.keys(bySubject).sort().map(function (k) { return bySubject[k]; });
@@ -687,6 +872,31 @@
           h.due = h.date ? 'до ' + shortDate(h.date) : 'без срока';
           return h;
         }).sort(function (a, b) { return String(a.date || '9').localeCompare(String(b.date || '9')); });
+
+        if (!state.selectedDate) initSelectedScheduleDate();
+      }
+
+      function initSelectedScheduleDate() {
+        var todayIso = addDays(0);
+        var wk = weekdayKey(todayIso);
+        if (wk) {
+          state.weekOffset = 0;
+          state.selectedDate = todayIso;
+          state.selectedDay = wk;
+          return;
+        }
+        var nextIso = nextSchoolDate();
+        if (nextIso) {
+          var nextMon = mondayIso(1);
+          var diffDays = Math.round((parseIsoDate(nextIso) - parseIsoDate(mondayIso(0))) / 86400000);
+          state.weekOffset = Math.max(0, Math.floor(diffDays / 7));
+          state.selectedDate = nextIso;
+          state.selectedDay = weekdayKey(nextIso) || 'ПН';
+        } else {
+          state.weekOffset = 0;
+          state.selectedDate = mondayIso(0);
+          state.selectedDay = 'ПН';
+        }
       }
 
       /* Показ анимации оценки: при подгрузке новых И при заходе в приложение (последняя оценка) */
@@ -710,7 +920,6 @@
         var keys = (grades || []).map(function (g) { return [g.id, g.value, g.value2].join('|'); });
         var numeric = extractNumericGrades(grades);
 
-        // Если это не первый запуск и пришли действительно новые оценки — показываем их
         if (seen) {
           var fresh = (grades || []).filter(function (g, i) { return seen.indexOf(keys[i]) < 0; })
             .sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); })
@@ -730,7 +939,6 @@
           writeStore('seen', keys);
         }
 
-        // Если новых не было, но мы только что зашли в приложение — проигрываем анимацию последней оценки
         if (playLastOnBoot && !bootGradeShown && numeric.length) {
           bootGradeShown = true;
           window.showGrade(numeric[0].val, numeric[0].subject);
@@ -746,7 +954,6 @@
           state.demo = result.demo;
           state.sessionStatus = result.demo ? 'demo' : 'ok';
           state.error = '';
-          state.notice = '';
           applyData(result.data);
           state.status = 'ready';
           if (!result.demo) writeStore('data', result.data);
@@ -755,8 +962,7 @@
         } catch (err) {
           var cached = readStore('data', null);
           state.error = err.message;
-          state.notice = '';
-          state.sessionStatus = err.auth ? 'expired' : 'offline';
+          state.sessionStatus = err.auth ? 'expired' : (err.forbidden ? 'forbidden' : 'offline');
           if (cached) {
             applyData(cached); state.status = 'ready';
             syncClock(); render();
@@ -775,6 +981,7 @@
           refresh(false).then(function () {
             updateSessionUI(false);
             if (state.sessionStatus === 'expired') flashNotice('Сессия истекла — обновите куки на Render');
+            else if (state.sessionStatus === 'forbidden') flashNotice(state.error || 'Доступ запрещён');
             else if (state.sessionStatus === 'offline') flashNotice('Нет связи — показан кэш');
           }, function () {
             updateSessionUI(false);
@@ -785,23 +992,53 @@
       };
       window.showDemo = function () {
         var md = mockData();
-        state.demo = true; state.sessionStatus = 'demo'; state.notice = ''; applyData(md); state.status = 'ready'; syncClock(); render();
+        state.demo = true; state.sessionStatus = 'demo'; state.selectedDate = '';
+        applyData(md); state.status = 'ready'; syncClock(); render();
         announceNewGrades(md.grades, true);
       };
 
-      function todayName() { return DAYS[new Date().getDay() - 1] || null; }
-      function todayLessons() {
-        var list = state.schedule[todayName()] || [];
-        return list.filter(function (l) { return !l.date || l.date === addDays(0); });
+      function lessonsForDate(dateStr) {
+        if (!dateStr) return [];
+        if (Object.prototype.hasOwnProperty.call(state.scheduleByDate, dateStr)) {
+          return state.scheduleByDate[dateStr] || [];
+        }
+        var d = parseIsoDate(dateStr);
+        if (!d) return [];
+        var mon = new Date(d);
+        mon.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+        for (var i = 0; i < 6; i++) {
+          var probe = new Date(mon);
+          probe.setDate(mon.getDate() + i);
+          if (Object.prototype.hasOwnProperty.call(state.scheduleByDate, isoDate(probe))) {
+            return [];
+          }
+        }
+        var wk = weekdayKey(dateStr);
+        if (!wk) return [];
+        return (state.schedule[wk] || []).filter(function (l) { return l.date === dateStr; });
       }
-      function nextSchoolDay() {
-        var today = DAYS.indexOf(todayName());
-        for (var n = 1; n <= 6; n++) {
-          var d = DAYS[(today + n) % 6];
-          if ((state.schedule[d] || []).length) return d;
+      function todayLessons() { return lessonsForDate(addDays(0)); }
+      function nextSchoolDate() {
+        for (var n = 1; n <= 14; n++) {
+          var ds = addDays(n);
+          if (lessonsForDate(ds).length) return ds;
         }
         return null;
       }
+      function availableWeekOffsets() {
+        var curMon = parseIsoDate(mondayIso(0));
+        var min = 0, max = 0;
+        Object.keys(state.scheduleByDate).forEach(function (ds) {
+          if (!(state.scheduleByDate[ds] || []).length) return;
+          var d = parseIsoDate(ds);
+          if (!d || !curMon) return;
+          var offset = Math.floor(Math.round((d - curMon) / 86400000) / 7);
+          if (offset < min) min = offset;
+          if (offset > max) max = offset;
+        });
+        return { min: min, max: max };
+      }
+
       function dayInfo() {
         var now = new Date(), sec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
         var list = todayLessons().filter(function (l) { return !l.skipped; });
@@ -832,9 +1069,9 @@
         return weight ? (sum / weight).toFixed(2) : '0.00';
       }
 
-      var DOCK_BADGE_MODE = 'count'; // 'count' (потолок 9+) | 'dot' (просто точка)
+      var DOCK_BADGE_MODE = 'count';
       var SERVICE_HW_RE = /^\s*(без\s+задания|записи|спортивная\s+форма|форма)\s*\.?\s*$/i;
-      var MAX_HW_LOOKAHEAD_DAYS = 0; // 0 = без ограничения; поставьте 7, чтобы скрывать бейдж на каникулах
+      var MAX_HW_LOOKAHEAD_DAYS = 0;
 
       function isServiceHw(h) {
         if (Array.isArray(h.materials) && h.materials.length > 0) return false;
@@ -887,10 +1124,6 @@
         };
       }
 
-      function isActualHw(h) {
-        return !h.date || h.date >= addDays(0);
-      }
-
       function pendingActualHwCount() {
         return getHomeworkBuckets().nextDayCount;
       }
@@ -914,9 +1147,12 @@
         }
       }
 
-      function lessonMarks(l) {
+      function lessonMarksList(l) {
         var g = state.grades.find(function (x) { return x.subject === l.subject; });
-        return g ? g.marks.filter(function (m) { return m.date === l.date; }).map(function (m) { return markHTML(m.v, m.w); }).join('') : '';
+        return g ? g.marks.filter(function (m) { return m.date === l.date; }) : [];
+      }
+      function lessonMarks(l) {
+        return lessonMarksList(l).map(function (m) { return markHTML(m.v, m.w); }).join('');
       }
       function lessonHw(l) { return state.homework.filter(function (h) { return h.subject === l.subject && h.date === l.date; }).map(function (h) { return h.text; }).join('; '); }
       function lessonInfoHTML(i) {
@@ -936,7 +1172,7 @@
         var list = todayLessons(), now = new Date(), min = now.getHours() * 60 + now.getMinutes();
         if (!list.length) return '';
         var html = list.map(function (l, i) {
-          var a = minutes(l.start), b = minutes(l.end), pct = Math.max(0, Math.min(100, (min - a) / (b - a) * 100));
+          var a = minutes(l.start), b = minutes(l.end), pct = b > a ? Math.max(0, Math.min(100, (min - a) / (b - a) * 100)) : 0;
           var cls = pct > 0 && pct < 100 ? (b - min < 5 ? 'urgent-lesson' : 'active-lesson') : '';
           return '<div class="seg-lesson' + (state.pickedLesson === i ? ' picked' : '') + '" role="button" onclick="pickLesson(' + i + ', this)"><div class="seg-fill ' + cls + '" style="width:' + pct + '%"></div></div>';
         }).join('<div class="seg-break"></div>');
@@ -959,9 +1195,11 @@
           '</div></div><div class="hw-check ' + (h.done ? 'done' : '') + '">' + (h.done ? CHECK_SVG : '') + '</div></div>';
       }
 
-      function lessonCard(l, day, idx, numbered) {
-        var hasNote = !!state.notes[l.date + '|' + l.start + '|' + l.subject];
-        return '<button class="item-card glass-card snow-surface pressable" onclick="openLessonSheet(\'' + day + '\',' + idx + ')" style="opacity:' + (l.skipped ? '.55' : '1') + '"><div class="item-left">' +
+      function lessonCard(l, dateOrDay, idx, numbered) {
+        var noteKey = (l.date || dateOrDay) + '|' + l.start + '|' + l.subject;
+        var hasNote = !!state.notes[noteKey];
+        var refKey = l.date || dateOrDay;
+        return '<button class="item-card glass-card snow-surface pressable" onclick="openLessonSheet(\'' + refKey + '\',' + idx + ')" style="opacity:' + (l.skipped ? '.55' : '1') + '"><div class="item-left">' +
           (numbered ? '<span class="tabular" style="width:16px;font-size:13px;color:var(--text-muted);text-align:center">' + (idx + 1) + '</span>' : '') +
           iconHTML(l.subject) + '<div style="min-width:0"><div class="item-title' + (l.skipped ? ' done-text' : '') + '">' + esc(l.subject) + (hasNote ? ' • <span class="mono-emoji">📝</span>' : '') + '</div>' +
           '<div class="item-sub tabular">' + esc(l.start) + '–' + esc(l.end) + ' • Каб. ' + esc(l.room) + (l.skipped ? ' • ' + esc(l.skip_reason || 'пропуск') : '') + '</div></div></div>' +
@@ -994,7 +1232,14 @@
       };
 
       function renderDiary() {
-        var avg = overallAvg(), buckets = getHomeworkBuckets(), pending = buckets.nextDayCount, info = state.info, next = nextSchoolDay(), nextList = state.schedule[next] || [];
+        var avg = overallAvg(), buckets = getHomeworkBuckets(), pending = buckets.nextDayCount, info = state.info;
+        var nextDate = nextSchoolDate();
+        var nextList = nextDate ? lessonsForDate(nextDate) : [];
+        var nextDayKey = nextDate ? weekdayKey(nextDate) : null;
+        var isTomorrow = nextDate === addDays(1);
+        var nextLabel = nextDate
+          ? (isTomorrow ? DAY_NAMES[nextDayKey] : ((DAY_NAMES[nextDayKey] || shortDate(nextDate)) + ' (' + shortDate(nextDate) + ')'))
+          : null;
         var hwDateLabel = buckets.nextDate ? (buckets.nextDate === addDays(0) ? 'на сегодня' : buckets.nextDate === addDays(1) ? 'на завтра' : 'до ' + shortDate(buckets.nextDate)) : 'на ближайшее';
         var viewIdx = state.heroView === 'tomorrow' ? 1 : 0;
         var switcher = '<div class="segmented"><div class="segmented-thumb" style="width:calc((100% - 6px) / 2);transform:translateX(' + (viewIdx * 100) + '%)"></div>' +
@@ -1003,9 +1248,9 @@
 
         var body;
         if (state.heroView === 'tomorrow') {
-          body = '<div class="status-row"><div class="status-pill">' + (next ? 'Следующий день: ' + DAY_NAMES[next] : 'Каникулы') + '</div><button class="avg-pill tabular pressable" onclick="switchTab(\'grades\')">★ ' + avg + '</button></div>' +
-            '<div style="font-size:22px;font-weight:700;margin-bottom:6px">' + (next ? 'Уроков: ' + nextList.length : 'Отдых') + '</div>' +
-            '<div style="font-size:13px;color:var(--text-dim)">' + (next && nextList[0] ? 'Первый урок в ' + esc(nextList[0].start) + ' • ' + esc(nextList[0].subject) : 'Нет расписания') + '</div>';
+          body = '<div class="status-row"><div class="status-pill">' + (nextLabel ? 'Следующий день: ' + nextLabel : 'Каникулы') + '</div><button class="avg-pill tabular pressable" onclick="switchTab(\'grades\')">★ ' + avg + '</button></div>' +
+            '<div style="font-size:22px;font-weight:700;margin-bottom:6px">' + (nextDate ? 'Уроков: ' + nextList.length : 'Отдых') + '</div>' +
+            '<div style="font-size:13px;color:var(--text-dim)">' + (nextDate && nextList[0] ? 'Первый урок в ' + esc(nextList[0].start) + ' • ' + esc(nextList[0].subject) : 'Нет расписания') + '</div>';
         } else {
           var lesson = info.now || info.next;
           if (info.mode !== 'evening' && lesson) {
@@ -1017,8 +1262,8 @@
               (info.next ? '<div style="font-size:13px;color:var(--text-dim)">Далее: <strong style="color:#fff;font-weight:500">' + esc(info.next.subject) + '</strong> • ' + esc(info.next.room) + ' (' + esc(info.next.start) + ')</div>' : '');
           } else {
             body = '<div class="status-row"><div class="status-pill"><span class="mono-emoji">🌙</span> Уроков больше нет</div><button class="avg-pill tabular pressable" onclick="switchTab(\'grades\')">★ ' + avg + '</button></div>' +
-              '<div style="font-size:22px;font-weight:700;margin-bottom:6px">' + (next ? 'Дальше: ' + DAY_NAMES[next] : 'Каникулы') + '</div>' +
-              '<div style="font-size:13px;color:var(--text-dim);margin-bottom:10px">' + (next && nextList[0] ? 'Уроков: ' + nextList.length + ' · первый в ' + esc(nextList[0].start) + ' · ' : '') + 'заданий ' + hwDateLabel + ': ' + pending + '</div>' + renderProgressTrack();
+              '<div style="font-size:22px;font-weight:700;margin-bottom:6px">' + (nextLabel ? 'Дальше: ' + nextLabel : 'Каникулы') + '</div>' +
+              '<div style="font-size:13px;color:var(--text-dim);margin-bottom:10px">' + (nextDate && nextList[0] ? 'Уроков: ' + nextList.length + ' · первый в ' + esc(nextList[0].start) + ' · ' : '') + 'заданий ' + hwDateLabel + ': ' + pending + '</div>' + renderProgressTrack();
           }
         }
 
@@ -1032,40 +1277,78 @@
         }).join('');
         var dots = SLIDES.map(function (_, i) { return '<button class="walt-dot ' + (i === state.sliderIndex ? 'active' : '') + '" data-dot="' + i + '" onclick="goToSlide(' + i + ')"></button>'; }).join('');
 
-        var shownDay = state.heroView === 'tomorrow' ? next : ((todayLessons().length && info.mode !== 'evening') ? todayName() : next);
-        var upcoming = (state.schedule[shownDay] || []).map(function (l, i) { return { l: l, i: i }; });
-        if (state.heroView === 'today' && shownDay === todayName() && info.mode !== 'evening') {
+        var todayIso = addDays(0);
+        var shownDate = state.heroView === 'tomorrow' ? nextDate : ((todayLessons().length && info.mode !== 'evening') ? todayIso : nextDate);
+        var upcoming = (shownDate ? lessonsForDate(shownDate) : []).map(function (l, i) { return { l: l, i: i }; });
+        if (state.heroView === 'today' && shownDate === todayIso && info.mode !== 'evening') {
           upcoming = upcoming.filter(function (x) { return minutes(x.l.end) * 60 > new Date().getHours() * 3600 + new Date().getMinutes() * 60; });
         }
         var hw = buckets.nextDate
           ? buckets.actual.filter(function (h) { return h.date === buckets.nextDate && !h.done && !isServiceHw(h); }).slice(0, 2)
           : buckets.actual.filter(function (h) { return !h.done && !isServiceHw(h); }).slice(0, 2);
         var bring = nextList.map(function (l) { return l.subject; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+        var upcomingTitle = state.heroView === 'tomorrow'
+          ? (isTomorrow ? 'Уроки на завтра' : 'Уроки на ' + (nextDate ? shortDate(nextDate) : 'далее'))
+          : 'Ближайшие уроки';
         function section(title, tab, link, content) { return '<section class="list-stack"><div class="section-head"><span class="section-title">' + title + '</span><button class="section-link" onclick="switchTab(\'' + tab + '\')">' + link + '</button></div>' + content + '</section>'; }
 
         return '<div class="tab-pane"><section class="glass-hero snow-surface">' + switcher + body + '</section>' +
           '<section><div id="walt-track" class="walt-track">' + slides + '</div><div class="walt-dots">' + dots + '</div></section>' +
-          section(state.heroView === 'tomorrow' ? 'Уроки на завтра' : 'Ближайшие уроки', 'schedule', 'Все', upcoming.slice(0, 3).map(function (x) { return lessonCard(x.l, shownDay, x.i); }).join('') || emptyCard('Уроков нет')) +
-          (next ? '<section class="glass-card tomorrow-card">' +
-            '<div class="tomorrow-head"><div class="tomorrow-title">Что взять: ' + DAY_NAMES[next] + '</div><div class="tomorrow-sub">Учебники и тетради</div></div>' +
+          section(upcomingTitle, 'schedule', 'Все', upcoming.slice(0, 3).map(function (x) { return lessonCard(x.l, shownDate, x.i); }).join('') || emptyCard('Уроков нет')) +
+          (nextLabel ? '<section class="glass-card tomorrow-card">' +
+            '<div class="tomorrow-head"><div class="tomorrow-title">Что взять: ' + nextLabel + '</div><div class="tomorrow-sub">Учебники и тетради</div></div>' +
             '<div class="bring-chips">' + (bring.length ? bring.map(function (subj) { return '<span class="bring-chip">' + esc(subj) + '</span>'; }).join('') : '<span class="tomorrow-sub">Нет предметов</span>') + '</div>' +
             '</section>' : '') +
           section('Актуальные задания', 'homework', 'К списку', hw.map(hwCard).join('') || emptyCard('Нет невыполненных заданий')) + '</div>';
       }
 
+      window.shiftWeek = function (delta) {
+        var bounds = availableWeekOffsets();
+        var nextOffset = Math.max(bounds.min, Math.min(bounds.max, state.weekOffset + delta));
+        if (nextOffset === state.weekOffset) return;
+        haptic('select');
+        state.weekOffset = nextOffset;
+        var dayIdx = Math.max(0, DAYS.indexOf(state.selectedDay));
+        state.selectedDate = addDays(dayIdx, mondayIso(nextOffset));
+        state.selectedDay = DAYS[dayIdx];
+        render();
+      };
+      window.resetWeek = function () {
+        haptic('select');
+        initSelectedScheduleDate();
+        render();
+      };
+
       function renderSchedule() {
-        var list = state.schedule[state.selectedDay] || [];
-        var first = null;
-        DAYS.forEach(function (d, i) {
-          var l = (state.schedule[d] || [])[0];
-          if (!first && l && l.date) { first = new Date(l.date + 'T12:00'); first.setDate(first.getDate() - i); }
-        });
-        var dates = DAYS.map(function (d, i) { if (!first) return ''; var x = new Date(first); x.setDate(x.getDate() + i); return isoDate(x); });
+        var bounds = availableWeekOffsets();
+        if (state.weekOffset < bounds.min) state.weekOffset = bounds.min;
+        if (state.weekOffset > bounds.max) state.weekOffset = bounds.max;
+        var mon = mondayIso(state.weekOffset);
+        var dates = DAYS.map(function (d, i) { return addDays(i, mon); });
+        if (dates.indexOf(state.selectedDate) < 0) {
+          var fallbackIdx = Math.max(0, DAYS.indexOf(state.selectedDay));
+          state.selectedDate = dates[fallbackIdx];
+        }
+        var list = lessonsForDate(state.selectedDate);
+        var weekTag = state.weekOffset === 0 ? 'Эта неделя' : (state.weekOffset === 1 ? 'Следующая неделя' : (state.weekOffset === -1 ? 'Прошлая неделя' : (state.weekOffset > 0 ? '+' + state.weekOffset + ' нед.' : state.weekOffset + ' нед.')));
+        var weekNav = (bounds.min < bounds.max)
+          ? '<div class="week-nav glass-card" style="padding:4px 6px">' +
+              '<button class="week-nav-btn" aria-label="Предыдущая неделя" onclick="shiftWeek(-1)"' + (state.weekOffset <= bounds.min ? ' disabled' : '') + '>' + PREV_SVG + '</button>' +
+              '<button class="week-nav-label" type="button" onclick="resetWeek()">' + weekTag + ' • ' + shortDate(dates[0]) + ' — ' + shortDate(dates[5]) + '</button>' +
+              '<button class="week-nav-btn" aria-label="Следующая неделя" onclick="shiftWeek(1)"' + (state.weekOffset >= bounds.max ? ' disabled' : '') + '>' + NEXT_SVG + '</button>' +
+            '</div>'
+          : '';
         var strip = DAYS.map(function (d, i) {
-          return '<button class="day-chip glass-card pressable ' + (d === state.selectedDay ? 'active' : '') + '" onclick="selectDay(\'' + d + '\')"><span class="tabular" style="font-size:18px;font-weight:700">' + (dates[i] ? dates[i].slice(8) : '–') + '</span><span style="font-size:11px;opacity:.6">' + d + '</span></button>';
+          var ds = dates[i];
+          var has = lessonsForDate(ds).length > 0;
+          return '<button class="day-chip glass-card pressable ' + (ds === state.selectedDate ? 'active' : '') + '" onclick="selectDay(\'' + ds + '\')">' +
+            '<span class="tabular" style="font-size:18px;font-weight:700">' + ds.slice(8) + '</span>' +
+            '<span style="font-size:11px;opacity:.6">' + d + '</span>' +
+            '<span class="day-dot' + (has ? '' : ' empty') + '"></span></button>';
         }).join('');
-        return '<div class="tab-pane">' + pageHead('Расписание', first ? 'Неделя • ' + shortDate(dates[0]) + ' — ' + shortDate(dates[5]) : 'Нет данных') +
-          '<div class="day-strip">' + strip + '</div><div class="list-stack">' + (list.map(function (l, i) { return lessonCard(l, state.selectedDay, i, true); }).join('') || emptyCard('Уроков в этот день нет')) + '</div></div>';
+        return '<div class="tab-pane">' + pageHead('Расписание', weekTag + ' • ' + shortDate(dates[0]) + ' — ' + shortDate(dates[5])) +
+          weekNav +
+          '<div class="day-strip">' + strip + '</div><div class="list-stack">' + (list.map(function (l, i) { return lessonCard(l, state.selectedDate, i, true); }).join('') || emptyCard('Уроков в этот день нет')) + '</div></div>';
       }
 
       function renderHomework() {
@@ -1126,6 +1409,7 @@
           var avgNum = st ? st.avg : calcAvg(g.marks);
           var tip = '';
           if (st && st.need_for_5 > 0) tip = 'До 5 нужно: ' + st.need_for_5 + ' пятёрок';
+          else if (st && avgNum < 3.5 && st.need_for_4 > 0) tip = 'До 4 нужно: ' + st.need_for_4 + ' четвёрок';
           else if (st && avgNum >= 4.5) tip = 'Идёт на 5';
           var badges = g.marks.map(function (m) { return markHTML(m.v, m.w); }).join('') +
             g.other.map(function (m) { return '<span class="mark-badge">' + esc(m.v) + '</span>'; }).join('');
@@ -1137,7 +1421,7 @@
             (tip ? '<div style="font-size:11.5px;color:var(--text-dim);margin-bottom:10px">' + tip + '</div>' : '') +
             '<div style="display:flex;flex-wrap:wrap;gap:7px">' + badges + '</div></button>';
         }).join('');
-        return '<div class="tab-pane">' + pageHead('Оценки', 'Нажми на предмет для калькулятора', '<div class="avg-pill tabular">★ ' + overallAvg() + '</div>') +
+        return '<div class="tab-pane">' + pageHead('Оценки', 'Нажми на предмет для калькулятора и деталей', '<div class="avg-pill tabular">★ ' + overallAvg() + '</div>') +
           '<div class="list-stack">' + (cards || emptyCard('Оценок пока нет')) + '</div></div>';
       }
 
@@ -1145,6 +1429,9 @@
       function renderProfile() {
         function row(title, sub, action) { return '<button class="pressable" style="width:100%;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;text-align:left" onclick="' + action + '"><div><div style="font-size:14.5px;font-weight:500">' + title + '</div><div style="font-size:12px;color:var(--text-dim)">' + sub + '</div></div>' + CHEVRON_SVG + '</button>'; }
         var sk = state.skips || { total: 0, excused: 0, unexcused: 0 };
+        var weatherSub = (state.weather && typeof state.weather.temp === 'number')
+          ? ((state.weather.temp > 0 ? '+' : '') + state.weather.temp + '° • ' + (state.weather.description || (WEATHER_META[state.particlesMode] || {}).label))
+          : (WEATHER_META[state.particlesMode] || {}).label;
         return '<div class="tab-pane">' +
           '<div class="glass-hero snow-surface" style="text-align:center;padding:24px 18px"><div class="glass-circle-btn avatar" style="width:72px;height:72px;font-size:24px;margin:0 auto 12px">' + esc(userName().slice(0, 2).toUpperCase()) + '</div>' +
           '<div style="font-size:22px;font-weight:700">' + esc(userName()) + '</div><div style="font-size:13px;color:var(--text-dim);margin-top:4px">Средний балл ' + overallAvg() + '</div></div>' +
@@ -1155,7 +1442,7 @@
           '<div class="stat-box"><div class="stat-num tabular">' + (sk.unexcused || 0) + '</div><div class="stat-lbl">Без уваж.</div></div>' +
           '</div></div>' +
           '<div class="glass-card snow-surface" style="overflow:hidden">' +
-          row('Погода и атмосфера', (WEATHER_META[state.particlesMode] || {}).label, 'openWeatherSheet()') +
+          row('Погода и атмосфера', weatherSub, 'openWeatherSheet()') +
           row('Обновить данные', 'Загрузить заново с сервера', 'retryLoad()') +
           row('Поделиться итогом', 'Карточка с результатами', 'openShareSheet()') +
           '</div></div>';
@@ -1239,7 +1526,7 @@
           delete ptr.dataset.notice;
           if (spin) spin.style.display = '';
           txt.textContent = PTR_DEFAULT_TEXT;
-        }, 2600);
+        }, 2800);
       }
 
       function updateSessionUI(isSyncing) {
@@ -1253,6 +1540,7 @@
 
         if (isSyncing) {
           if (st === 'expired') dot.classList.add('expired');
+          else if (st === 'forbidden') dot.classList.add('forbidden');
           else if (st === 'offline') dot.classList.add('cache');
           if (sub) { sub.classList.add('is-syncing'); sub.textContent = 'Обновление…'; }
           return;
@@ -1265,6 +1553,15 @@
           if (sub) {
             sub.classList.add('is-active');
             sub.innerHTML = 'Кэш • <span class="sub-action">Обновить</span>';
+            sub.title = dot.title;
+          }
+        } else if (st === 'forbidden') {
+          dot.classList.add('forbidden');
+          dot.title = state.error || 'Доступ запрещён';
+          dot.setAttribute('aria-label', 'Ошибка доступа');
+          if (sub) {
+            sub.classList.add('is-active');
+            sub.innerHTML = 'Доступ • <span class="sub-action">Повторить</span>';
             sub.title = dot.title;
           }
         } else if (st === 'offline') {
@@ -1301,6 +1598,8 @@
           updateSessionUI(false);
           if (state.sessionStatus === 'expired') {
             flashNotice('Сессия истекла — обновите куки на Render');
+          } else if (state.sessionStatus === 'forbidden') {
+            flashNotice(state.error || 'Доступ запрещён');
           } else if (state.sessionStatus === 'offline') {
             flashNotice('Нет связи — показан кэш');
           }
@@ -1314,7 +1613,6 @@
         updateSessionUI(false);
         var area = document.getElementById('content-area');
         if (!area) return;
-        // Не перерисовываем вкладку дневника, пока поверх hero-карточки идёт анимация оценки
         if (document.querySelector('.gfx') && state.activeTab === 'diary' && state.shownTab === 'diary') {
           state.pendingRender = true;
           updateDock();
@@ -1323,7 +1621,7 @@
         state.pendingRender = false;
         state.shownTab = state.activeTab;
 
-        if (state.status !== 'ready') { stopSlider(); area.innerHTML = renderStatus(); updateDock(); return; }
+        if (state.status !== 'ready') { stopSlider(); area.innerHTML = renderStatus(); updateDock(); ensureCaps(false); return; }
         if (state.activeTab === 'diary') { area.innerHTML = renderDiary(); initSlider(); }
         else {
           stopSlider();
@@ -1333,6 +1631,7 @@
           else if (state.activeTab === 'profile') area.innerHTML = renderProfile();
         }
         updateDock();
+        ensureCaps(false);
       }
 
       window.switchTab = function (tab, fromDrag) {
@@ -1340,7 +1639,18 @@
         haptic('select'); state.activeTab = tab; render();
         if (!fromDrag) window.scrollTo({ top: 0, behavior: 'smooth' });
       };
-      window.selectDay = function (d) { haptic('select'); state.selectedDay = d; render(); };
+      window.selectDay = function (d) {
+        haptic('select');
+        if (/^\d{4}-\d{2}-\d{2}$/.test(d)) {
+          state.selectedDate = d;
+          state.selectedDay = weekdayKey(d) || 'ПН';
+        } else {
+          state.selectedDay = d;
+          var idx = Math.max(0, DAYS.indexOf(d));
+          state.selectedDate = addDays(idx, mondayIso(state.weekOffset));
+        }
+        render();
+      };
       window.goToSlide = function (idx) { var t = document.getElementById('walt-track'); if (t) { haptic('select'); t.scrollTo({ left: idx * (t.clientWidth + 12), behavior: 'smooth' }); } };
       window.toggleHw = function (i) {
         var item = state.homework[i]; if (!item) return;
@@ -1382,31 +1692,66 @@
         var modeBtns = [
           { id: 'snow', label: 'Снег' }, { id: 'rain', label: 'Дождь' }, { id: 'sparks', label: 'Искры' }, { id: 'off', label: 'Ясно' }
         ].map(function (b) { return '<button class="segmented-btn ' + (b.id === state.particlesMode ? 'active' : '') + '" onclick="setParticlesMode(\'' + b.id + '\')">' + b.label + '</button>'; }).join('');
+        var realWeatherHtml = '';
+        if (state.weather && typeof state.weather.temp === 'number') {
+          var sign = state.weather.temp > 0 ? '+' : '';
+          var cityPrefix = state.weather.city ? esc(state.weather.city) + ': ' : '';
+          realWeatherHtml = '<div style="text-align:center;font-size:13px;color:rgba(255,255,255,0.88);margin-bottom:4px" class="tabular">' +
+            cityPrefix + '<strong>' + sign + state.weather.temp + '°</strong>' +
+            (state.weather.description ? ' • ' + esc(state.weather.description) : '') +
+            '</div>';
+        }
         return '<div class="sheet-topbar"><div class="sheet-title">Атмосфера</div>' + closeBtnHTML() + '</div>' +
-          '<div style="text-align:center;margin:4px 0 18px;color:var(--text-dim)">' + m.desc + '</div>' +
+          realWeatherHtml +
+          '<div style="text-align:center;margin:2px 0 18px;font-size:12.5px;color:var(--text-dim)">Эффект: ' + m.desc + '</div>' +
           '<div class="segmented" style="margin-bottom:14px"><div class="segmented-thumb" style="width:calc((100% - 6px) / 4);transform:translateX(' + (activeIdx * 100) + '%)"></div>' + modeBtns + '</div>' +
           '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="secondary-btn" onclick="shakeSnowOff();closeSheet()">Стряхнуть снег</button><button class="primary-btn" onclick="closeSheet()">Готово</button></div>';
       }
       window.openWeatherSheet = function () { showSheet('weather', renderWeatherSheetBody()); };
       window.setParticlesMode = function (mode) {
-        state.particlesMode = mode; syncWeatherUI(); initParticles(); haptic('select');
+        state.particlesMode = validateParticlesMode(mode);
+        writeStore('particlesMode', state.particlesMode);
+        syncWeatherUI(); initParticles(); ensureCaps(true); haptic('select');
         if (state.activeSheet === 'weather') document.getElementById('sheet-body').innerHTML = renderWeatherSheetBody();
       };
 
-      window.openLessonSheet = function (day, idx) {
-        var l = (state.schedule[day] || [])[idx]; if (!l) return;
-        var noteKey = l.date + '|' + l.start + '|' + l.subject;
+      function markDetailsHTML(m) {
+        var title = [m.work_type, m.work_name].filter(Boolean).join(' • ') || 'Оценка';
+        var sub = m.date ? shortDate(m.date) : '';
+        return '<div class="mark-hist-row">' +
+          (typeof m.v === 'number' ? markHTML(m.v, m.w) : '<span class="mark-badge">' + esc(m.v) + '</span>') +
+          '<div class="mark-hist-meta">' +
+            '<div class="mark-hist-title">' + esc(title) + '</div>' +
+            (sub ? '<div class="mark-hist-sub">' + esc(sub) + (m.w && Number(m.w) > 1 ? ' • вес ×' + m.w : '') + '</div>' : '') +
+            (m.comment ? '<div class="mark-hist-comment">' + esc(m.comment) + '</div>' : '') +
+          '</div></div>';
+      }
+
+      window.openLessonSheet = function (dateOrDay, idx) {
+        var list = /^\d{4}-\d{2}-\d{2}$/.test(dateOrDay) ? lessonsForDate(dateOrDay) : (state.schedule[dateOrDay] || []);
+        var l = list[idx]; if (!l) return;
+        var noteKey = (l.date || dateOrDay) + '|' + l.start + '|' + l.subject;
+        state.editingNoteKey = noteKey;
         var noteVal = state.notes[noteKey] || '';
+        var marks = lessonMarksList(l);
+        var marksBlock = marks.length
+          ? '<div class="glass-card" style="padding:12px 14px;margin-bottom:10px"><div style="font-size:11px;color:var(--text-dim);margin-bottom:8px">Оценки за урок</div>' +
+            '<div style="display:flex;flex-direction:column;gap:7px">' + marks.map(markDetailsHTML).join('') + '</div></div>'
+          : '';
         function block(title, text) { return text ? '<div class="glass-card" style="padding:14px;margin-bottom:10px"><div style="font-size:11px;color:var(--text-dim);margin-bottom:4px">' + title + '</div><div style="font-size:14.5px">' + esc(text) + '</div></div>' : ''; }
         showSheet('lesson', '<div class="sheet-topbar"><div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1">' + iconHTML(l.subject) +
-          '<div style="min-width:0"><div style="font-size:19px;font-weight:700">' + esc(l.subject) + '</div><div class="tabular" style="font-size:12.5px;color:var(--text-dim)">' + esc(l.start) + '–' + esc(l.end) + ' • Каб. ' + esc(l.room) + '</div></div></div>' + closeBtnHTML() + '</div>' +
+          '<div style="min-width:0"><div style="font-size:19px;font-weight:700">' + esc(l.subject) + '</div><div class="tabular" style="font-size:12.5px;color:var(--text-dim)">' + (l.date ? shortDate(l.date) + ' • ' : '') + esc(l.start) + '–' + esc(l.end) + ' • Каб. ' + esc(l.room) + '</div></div></div>' + closeBtnHTML() + '</div>' +
+          marksBlock +
           block('Учитель', l.teacher) + block('Тема урока', l.theme) + block('Домашнее задание', lessonHw(l)) +
           '<div style="margin:12px 0"><div style="font-size:11px;color:var(--text-dim);margin-bottom:6px">Личная заметка</div>' +
           '<textarea id="lesson-note-in" class="form-input" rows="2" placeholder="Например: принести тетрадь…">' + esc(noteVal) + '</textarea></div>' +
-          '<button class="primary-btn" onclick="saveLessonNote(\'' + esc(noteKey).replace(/'/g, "\\'") + '\')">Сохранить</button>');
+          '<button class="primary-btn" onclick="saveLessonNote()">Сохранить</button>');
       };
-      window.saveLessonNote = function (key) {
-        var val = (document.getElementById('lesson-note-in').value || '').trim();
+      window.saveLessonNote = function () {
+        var key = state.editingNoteKey;
+        if (!key) return;
+        var el = document.getElementById('lesson-note-in');
+        var val = (el ? el.value : '').trim();
         if (val) state.notes[key] = val; else delete state.notes[key];
         writeStore('notes', state.notes); haptic('success'); closeSheet(); render();
       };
@@ -1470,31 +1815,78 @@
 
       function renderCalcSheetBody() {
         var g = state.grades[state.calcSubjectIdx];
+        if (!g) return '';
         var baseAvg = calcAvg(g.marks), newAvg = calcAvg(g.marks, state.calcVirtual), diff = newAvg - baseAvg;
-        var goal = g.goal || 4.5, sum = 0, weight = 0;
+        var goal = normalizeGoal(g.goal);
+        var goalIdx = Math.max(0, CALC_GOALS.indexOf(goal));
+        var sum = 0, weight = 0;
         g.marks.concat(state.calcVirtual).forEach(function (m) { sum += m.v * (m.w || 1); weight += m.w || 1; });
         var need = Math.max(0, Math.ceil((goal * weight - sum) / (5 - goal) - 1e-9));
         var tip = need ? 'До цели ' + goal.toFixed(2) + ' нужно пятёрок: ' + need : 'Цель ' + goal.toFixed(2) + ' достигнута';
-        var wIdx = state.calcWeight === 2 ? 1 : 0;
+        var wIdx = Math.max(0, CALC_WEIGHTS.indexOf(state.calcWeight));
         var chart = renderGradeSparkline(g.marks.concat(state.calcVirtual));
+        var vChips = state.calcVirtual.length
+          ? '<div class="virtual-chips">' + state.calcVirtual.map(function (vm, idx) {
+              return '<button class="virtual-chip tabular" type="button" onclick="removeVirtualMark(' + idx + ')" aria-label="Убрать оценку">' +
+                vm.v + (vm.w > 1 ? ' ×' + vm.w : '') + ' <span style="opacity:.55">✕</span></button>';
+            }).join('') + '</div>'
+          : '';
+        var allHistory = g.marks.concat(g.other).slice().sort(function (a, b) {
+          return String(b.date || '').localeCompare(String(a.date || ''));
+        });
+        var histBlock = allHistory.length
+          ? '<div class="marks-history-head">История оценок (' + allHistory.length + ')</div>' +
+            '<div class="marks-history">' + allHistory.map(markDetailsHTML).join('') + '</div>'
+          : '';
         return '<div class="sheet-topbar"><div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1">' + iconHTML(g.subject) +
           '<div><div style="font-size:19px;font-weight:700">' + esc(g.subject) + '</div><div style="font-size:12px;color:var(--text-dim)">Калькулятор оценок</div></div></div>' + closeBtnHTML() + '</div>' +
           '<div class="glass-card" style="padding:16px;text-align:center;margin-bottom:12px"><div class="tabular" style="font-size:42px;font-weight:700;line-height:1">' + newAvg.toFixed(2) + '</div>' +
           '<div style="font-size:12.5px;color:var(--text-dim);margin-top:6px">' + (state.calcVirtual.length ? (diff >= 0 ? '+' : '') + diff.toFixed(2) + ' • ' : '') + tip + '</div></div>' +
           chart +
-          '<div class="segmented" style="margin-bottom:12px"><div class="segmented-thumb" style="width:calc((100% - 6px) / 3);transform:translateX(' + ([4, 4.5, 4.75].indexOf(goal) * 100) + '%)"></div>' +
-          [4, 4.5, 4.75].map(function (t) { return '<button class="segmented-btn ' + (t === goal ? 'active' : '') + '" onclick="setGoal(' + t + ')">' + t.toFixed(2) + '</button>'; }).join('') + '</div>' +
-          '<div class="segmented" style="margin-bottom:12px"><div class="segmented-thumb" style="width:calc((100% - 6px) / 2);transform:translateX(' + (wIdx * 100) + '%)"></div>' +
-          '<button class="segmented-btn ' + (wIdx === 0 ? 'active' : '') + '" onclick="setCalcWeight(1)">Обычная 1×</button><button class="segmented-btn ' + (wIdx === 1 ? 'active' : '') + '" onclick="setCalcWeight(2)">Важная 2×</button></div>' +
+          vChips +
+          '<div class="segmented" style="margin-bottom:12px"><div class="segmented-thumb" style="width:calc((100% - 6px) / 3);transform:translateX(' + (goalIdx * 100) + '%)"></div>' +
+          CALC_GOALS.map(function (t) { return '<button class="segmented-btn ' + (t === goal ? 'active' : '') + '" onclick="setGoal(' + t + ')">' + t.toFixed(2) + '</button>'; }).join('') + '</div>' +
+          '<div class="segmented" style="margin-bottom:12px"><div class="segmented-thumb" style="width:calc((100% - 6px) / 4);transform:translateX(' + (wIdx * 100) + '%)"></div>' +
+          CALC_WEIGHTS.map(function (w) { return '<button class="segmented-btn ' + (w === state.calcWeight ? 'active' : '') + '" onclick="setCalcWeight(' + w + ')">Вес ' + w + '×</button>'; }).join('') + '</div>' +
           '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px">' +
           [5, 4, 3, 2].map(function (v) { return '<button class="mark-badge mark-' + v + ' pressable" style="width:100%;height:46px;font-size:17px;border-radius:14px" onclick="addVirtualMark(' + v + ', event)">+' + v + '</button>'; }).join('') + '</div>' +
-          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="secondary-btn" onclick="resetCalc()">Сбросить</button><button class="primary-btn" onclick="closeSheet()">Готово</button></div>';
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="secondary-btn" onclick="resetCalc()">Сбросить</button><button class="primary-btn" onclick="closeSheet()">Готово</button></div>' +
+          histBlock;
       }
-      window.openCalcSheet = function (idx) { state.calcSubjectIdx = idx; state.calcVirtual = []; state.calcWeight = 1; showSheet('calc', renderCalcSheetBody()); };
-      window.setGoal = function (t) { var gr = state.grades[state.calcSubjectIdx]; gr.goal = state.goals[gr.subject] = t; writeStore('goals', state.goals); haptic('select'); document.getElementById('sheet-body').innerHTML = renderCalcSheetBody(); };
-      window.setCalcWeight = function (w) { state.calcWeight = w; haptic('select'); document.getElementById('sheet-body').innerHTML = renderCalcSheetBody(); };
-      window.addVirtualMark = function (v, ev) { state.calcVirtual.push({ v: v, w: state.calcWeight }); haptic(v === 5 ? 'success' : 'light'); if (v === 5 && ev) spawnConfetti(ev.clientX || window.innerWidth / 2, ev.clientY || window.innerHeight / 2); document.getElementById('sheet-body').innerHTML = renderCalcSheetBody(); };
-      window.resetCalc = function () { state.calcVirtual = []; haptic('light'); document.getElementById('sheet-body').innerHTML = renderCalcSheetBody(); };
+      window.openCalcSheet = function (idx) {
+        if (!state.grades[idx]) return;
+        state.calcSubjectIdx = idx; state.calcVirtual = []; state.calcWeight = 1;
+        showSheet('calc', renderCalcSheetBody());
+      };
+      window.setGoal = function (t) {
+        var gr = state.grades[state.calcSubjectIdx];
+        if (!gr) return;
+        var norm = normalizeGoal(t);
+        gr.goal = state.goals[gr.subject] = norm;
+        writeStore('goals', state.goals); haptic('select');
+        document.getElementById('sheet-body').innerHTML = renderCalcSheetBody();
+      };
+      window.setCalcWeight = function (w) {
+        if (CALC_WEIGHTS.indexOf(w) < 0) return;
+        state.calcWeight = w; haptic('select');
+        document.getElementById('sheet-body').innerHTML = renderCalcSheetBody();
+      };
+      window.addVirtualMark = function (v, ev) {
+        if (!state.grades[state.calcSubjectIdx]) return;
+        state.calcVirtual.push({ v: v, w: state.calcWeight });
+        haptic(v === 5 ? 'success' : 'light');
+        if (v === 5 && ev) spawnConfetti(ev.clientX || window.innerWidth / 2, ev.clientY || window.innerHeight / 2);
+        document.getElementById('sheet-body').innerHTML = renderCalcSheetBody();
+      };
+      window.removeVirtualMark = function (idx) {
+        state.calcVirtual.splice(idx, 1);
+        haptic('select');
+        document.getElementById('sheet-body').innerHTML = renderCalcSheetBody();
+      };
+      window.resetCalc = function () {
+        state.calcVirtual = []; haptic('light');
+        document.getElementById('sheet-body').innerHTML = renderCalcSheetBody();
+      };
 
       window.openShareSheet = function () {
         var done = state.homework.filter(function (h) { return h.done; }).length;
@@ -1548,9 +1940,17 @@
         }, { passive: true });
       }
 
-      /* Снег / дождь / искры и сугробы на карточках */
-      var canvas = document.getElementById('snow-canvas'), ctx = null, particles = [], fallingCaps = [], cardSnow = new Map(), tick = 0, lastScrollY = 0;
-      function resizeCanvas() { if (canvas) { canvas.width = window.innerWidth; canvas.height = window.innerHeight; } }
+      /* Снег / дождь / искры и сугробы на карточках (без лишнего polling в rAF) */
+      var canvas = document.getElementById('snow-canvas'), ctx = null, particles = [], fallingCaps = [];
+      var tick = 0, lastScrollY = 0, lastShakeAt = 0, snowRafId = null, lastCapLevel = -1, capScale = 1;
+
+      function resizeCanvas() {
+        if (canvas) { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+        if (state.particlesMode === 'snow') ensureCaps(true);
+      }
+      function capLevel() {
+        return Math.round((state.lessonTotal - state.timerSeconds) / Math.max(1, state.lessonTotal) * 10);
+      }
       function makeFlake(randomY) {
         var mode = state.particlesMode, isRain = mode === 'rain', isSpark = mode === 'sparks';
         var rRoll = Math.random();
@@ -1566,46 +1966,45 @@
           phase: Math.random() * Math.PI * 2
         };
       }
+      function stopParticleLoop() {
+        if (snowRafId !== null) { cancelAnimationFrame(snowRafId); snowRafId = null; }
+      }
+      function startParticleLoop() {
+        if (!ctx || state.particlesMode === 'off' || document.hidden || snowRafId !== null) return;
+        snowRafId = requestAnimationFrame(drawSnow);
+      }
       function initParticles() {
-        particles = []; fallingCaps = [];
-        cardSnow.forEach(function (v, key) { cardSnow.set(key, 0.05); });
+        particles = []; fallingCaps = []; capScale = 1;
+        stopParticleLoop();
+        if (ctx && canvas) ctx.clearRect(0, 0, canvas.width, canvas.height);
         if (state.particlesMode === 'off') return;
         var count = state.particlesMode === 'sparks' ? 40 : state.particlesMode === 'rain' ? 70 : 85;
         for (var i = 0; i < count; i++) particles.push(makeFlake(true));
+        startParticleLoop();
       }
-      function getSnowSurfaces() {
-        var list = [];
-        try {
-          var els = document.querySelectorAll('.snow-surface, .bottom-dock');
-          var dock = document.querySelector('.bottom-dock');
-          var dockTop = dock && !state.activeSheet ? dock.getBoundingClientRect().top : window.innerHeight;
-          for (var i = 0; i < els.length; i++) {
-            var r = els[i].getBoundingClientRect();
-            var isDock = els[i] === dock;
-            if (isDock && state.activeSheet) continue;
-            if (r.width >= 90 && r.height >= 36 && r.top > 0 && r.top < (isDock ? window.innerHeight : dockTop - 8)) {
-              if (els[i]._radius === undefined) els[i]._radius = parseFloat(getComputedStyle(els[i]).borderTopLeftRadius) || 0;
-              list.push({ key: i + '_' + Math.round(r.width), left: r.left, right: r.right, top: r.top, width: r.width, seed: i, radius: Math.max(1, Math.min(els[i]._radius, r.height / 2)) });
-            }
-          }
-        } catch (e) {}
-        return list;
+      function dropFlake(x, y) {
+        fallingCaps.push({ x: x, y: y, r: 1 + Math.random() * 2, vx: (Math.random() - 0.5) * 1.6, vy: 0.6 + Math.random() * 1.6, life: 1 });
       }
-      window.shakeSnowOff = function () {
-        haptic('medium');
+      window.shakeSnowOff = function (silent) {
+        var now = Date.now();
+        if (silent && now - lastShakeAt < 650) return;
+        lastShakeAt = now;
+        if (!silent) haptic('medium');
         try {
-          getSnowSurfaces().forEach(function (s) {
-            var amt = cardSnow.get(s.key) || 0.4;
-            var n = Math.min(12, Math.floor(amt * 10));
+          document.querySelectorAll('.snow-cap').forEach(function (c) {
+            var r = c.getBoundingClientRect();
+            if (!r.width || r.bottom < 0 || r.top > window.innerHeight) return;
+            var n = Math.min(10, Math.max(3, Math.floor(r.width / 45)));
             for (var i = 0; i < n; i++) {
               fallingCaps.push({
-                x: s.left + 16 + Math.random() * Math.max(10, s.width - 32),
-                y: s.top, r: 1.5 + Math.random() * 2,
+                x: r.left + 14 + Math.random() * Math.max(10, r.width - 28),
+                y: r.top + 10, r: 1.5 + Math.random() * 2,
                 vx: (Math.random() - 0.5) * 1.6, vy: 1.4 + Math.random() * 2.2, life: 1
               });
             }
           });
-          cardSnow.forEach(function (v, key) { cardSnow.set(key, 0.05); });
+          capScale = 0.2;
+          ensureCaps(true);
         } catch (e) {}
       };
       function drawCap(g, s, amt) {
@@ -1639,9 +2038,6 @@
           g.fillRect(q[0], q[1] + ((i * 37 + s.seed * 11) % 7), 1, 1);
         });
       }
-      function dropFlake(x, y) {
-        fallingCaps.push({ x: x, y: y, r: 1 + Math.random() * 2, vx: (Math.random() - 0.5) * 1.6, vy: 0.6 + Math.random() * 1.6, life: 1 });
-      }
       function brushSnow(e) {
         if (state.particlesMode !== 'snow' || state.activeSheet) return;
         var t = e.touches ? e.touches[0] : e;
@@ -1660,31 +2056,33 @@
       }
       ['touchstart', 'touchmove', 'mousedown'].forEach(function (n) { document.addEventListener(n, brushSnow, { passive: true }); });
 
-      function ensureCaps() {
+      function ensureCaps(force) {
+        if (state.particlesMode !== 'snow') return;
+        var level = capLevel();
+        lastCapLevel = level;
         document.querySelectorAll('.glass-hero, .walt-slide, .bottom-dock').forEach(function (el, i) {
           var w = el.offsetWidth;
           if (!w) return;
           var c = el.querySelector(':scope > .snow-cap');
-          var level = Math.round((state.lessonTotal - state.timerSeconds) / state.lessonTotal * 10);
-          if (c && c._w === w && c._level === level) return;
+          if (!force && c && c._w === w && c._level === level && c._scale === capScale) return;
           if (!c) { c = document.createElement('canvas'); c.className = 'snow-cap'; c.setAttribute('aria-hidden', 'true'); el.appendChild(c); }
-          var dpr = window.devicePixelRatio || 1;
-          c._w = w; c._level = level;
+          var dpr = Math.min(window.devicePixelRatio || 1, 2);
+          c._w = w; c._level = level; c._scale = capScale;
           c.width = w * dpr; c.height = 22 * dpr; c.style.width = w + 'px';
           var g = c.getContext('2d');
-          g.scale(dpr, dpr);
+          g.setTransform(dpr, 0, 0, dpr, 0, 0);
+          g.clearRect(0, 0, w, 22);
           var r = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
-          drawCap(g, { left: 0, top: 11, width: w, seed: i + 1 + TABS.indexOf(state.activeTab) * 17, radius: Math.max(1, Math.min(r, el.offsetHeight / 2)) }, 0.15 + level * 0.11);
+          drawCap(g, { left: 0, top: 11, width: w, seed: i + 1 + TABS.indexOf(state.activeTab) * 17, radius: Math.max(1, Math.min(r, el.offsetHeight / 2)) }, (0.15 + level * 0.11) * capScale);
         });
       }
 
       function drawSnow() {
+        snowRafId = null;
+        if (!ctx || state.particlesMode === 'off' || document.hidden) return;
         try {
-          if (!ctx) return;
           tick++;
-          ensureCaps();
           ctx.clearRect(0, 0, canvas.width, canvas.height);
-          if (state.particlesMode === 'off') { requestAnimationFrame(drawSnow); return; }
           var isSnow = state.particlesMode === 'snow', isRain = state.particlesMode === 'rain';
           for (var i = 0; i < particles.length; i++) {
             var p = particles[i];
@@ -1708,13 +2106,13 @@
             ctx.fillStyle = 'rgba(255,255,255,' + (0.7 * d.life) + ')'; ctx.fill();
           }
         } catch (e) {}
-        requestAnimationFrame(drawSnow);
+        snowRafId = requestAnimationFrame(drawSnow);
       }
 
       window.addEventListener('scroll', function () {
         var dy = Math.abs(window.scrollY - lastScrollY);
         lastScrollY = window.scrollY;
-        if (dy > 38 && state.particlesMode === 'snow') window.shakeSnowOff();
+        if (dy > 38 && state.particlesMode === 'snow') window.shakeSnowOff(true);
       }, { passive: true });
       window.addEventListener('resize', resizeCanvas);
 
@@ -1723,31 +2121,43 @@
         state.goals = readStore('goals', {});
         state.local = readStore('local', []);
         state.notes = readStore('notes', {});
-        state.selectedDay = todayName() || 'ПН';
+        state.particlesMode = validateParticlesMode(readStore('particlesMode', 'snow'));
+        initSelectedScheduleDate();
 
         var name = document.querySelector('.user-name'), avatar = document.querySelector('.app-header .avatar');
         if (name) name.textContent = userName();
         if (avatar && avatar.firstChild) avatar.firstChild.textContent = userName().slice(0, 2).toUpperCase();
 
-        // Мгновенный старт из кэша
         var cached = readStore('data', null);
         if (cached) { applyData(cached); state.status = 'ready'; }
 
         syncClock(); render();
         initDockScrubbing(); initPullToRefresh(); initSheetDrag();
 
-        // Загружаем свежие данные; если новых оценок нет — при заходе покажем анимацию последней оценки
         refresh(true);
 
         setInterval(function () {
           var before = state.info; syncClock();
           var t = document.getElementById('hero-timer');
           if (t) t.textContent = formatTimer(state.timerSeconds);
-          if (before.mode !== state.info.mode || before.now !== state.info.now) render();
+          var prevKey = before.now ? (before.now.date + '|' + before.now.start) : '';
+          var currKey = state.info.now ? (state.info.now.date + '|' + state.info.now.start) : '';
+          if (before.mode !== state.info.mode || prevKey !== currKey) render();
+          else if (state.particlesMode === 'snow' && capLevel() !== lastCapLevel) {
+            if (capScale < 1) capScale = Math.min(1, capScale + 0.15);
+            ensureCaps(true);
+          }
           if (state.pendingRender && !document.querySelector('.gfx')) render();
         }, 1000);
-        document.addEventListener('visibilitychange', function () { if (!document.hidden && !state.demo) refresh(false); });
-        try { if (canvas && canvas.getContext) { ctx = canvas.getContext('2d'); resizeCanvas(); initParticles(); requestAnimationFrame(drawSnow); } } catch (e) {}
+        document.addEventListener('visibilitychange', function () {
+          if (document.hidden) {
+            stopParticleLoop();
+          } else {
+            startParticleLoop();
+            if (!state.demo) refresh(false);
+          }
+        });
+        try { if (canvas && canvas.getContext) { ctx = canvas.getContext('2d'); resizeCanvas(); initParticles(); } } catch (e) {}
       }
 
       if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
@@ -1766,7 +2176,7 @@
         var img = new Image();
         el.setAttribute('data-photo', '1');
         img.onload = function () {
-          el.style.setProperty('--avatar-photo', 'url("' + img.src.replace(/"/g, '%22') + '")');
+          el.style.setProperty('--avatar-photo', 'url(' + JSON.stringify(img.src) + ')');
           el.style.fontSize = '0';
         };
         img.src = user.photo_url;
@@ -1781,10 +2191,10 @@
   /* Анимация новой оценки v2 */
   (function () {
     var LOOK = {
-      5: { c: ['#2bff66', '#0a8f3c', '#b8ffd0'], note: 'Отлично!', sparks: 70, rings: 3, speed: 1.15, rays: .22 },
-      4: { c: ['#3b6bff', '#1730b8', '#7fc4ff'], note: 'Хорошая работа', sparks: 28, rings: 2, speed: .9, rays: .17 },
-      3: { c: ['#ff7a1a', '#9c2f00', '#ffc27a'], note: 'Можно исправить', sparks: 0, rings: 1, speed: .6, rays: .1 },
-      2: { c: ['#d5102f', '#5c0014', '#ff5a6e'], note: 'Ничего, исправим', sparks: 0, rings: 1, speed: .4, rays: .06 }
+      5: { c: ['#2bff66', '#0a8f3c', '#b8ffd0'], sparks: 70, rings: 3, speed: 1.15, rays: .22 },
+      4: { c: ['#3b6bff', '#1730b8', '#7fc4ff'], sparks: 28, rings: 2, speed: .9, rays: .17 },
+      3: { c: ['#ff7a1a', '#9c2f00', '#ffc27a'], sparks: 0, rings: 1, speed: .6, rays: .1 },
+      2: { c: ['#d5102f', '#5c0014', '#ff5a6e'], sparks: 0, rings: 1, speed: .4, rays: .06 }
     };
     var DUR = 9200, queue = [], busy = false;
     var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2097,7 +2507,7 @@
       el.style.setProperty('--dur', DUR + 'ms');
       el.innerHTML = '<canvas></canvas><div class="text"><div class="num"><span>' + item.val + '</span></div></div><div class="subj"></div><div class="line"></div>';
       el.querySelector('.subj').textContent = item.subject;
-      var from = center(hero.querySelector('.gfx-demo'), hero.getBoundingClientRect());
+      var from = center(null, hero.getBoundingClientRect());
       hero.appendChild(el);
       reveal(el, 'circle(0px at ' + from + ')', 'circle(150% at ' + from + ')', 800, 'cubic-bezier(.65,0,.25,1)');
       scene(el, L, item.val, item.subject);
