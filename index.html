@@ -283,6 +283,20 @@
     .mark-4 { background: transparent; border: 1.5px solid #fff; color: #fff; }
     .mark-3 { background: rgba(255, 255, 255, 0.03); border: 1.5px dashed rgba(255, 255, 255, 0.55); color: rgba(255, 255, 255, 0.86); }
     .mark-2 { background: rgba(255, 255, 255, 0.06); border: 2px solid rgba(255, 255, 255, 0.38); color: rgba(255, 255, 255, 0.65); box-shadow: inset 0 0 0 2px #0a0a0a; }
+    .skip-badge {
+      display: inline-flex; align-items: center; justify-content: center;
+      padding: 4px 9px; border-radius: 999px; font-size: 11px; font-weight: 600;
+      border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.07);
+      color: rgba(255, 255, 255, 0.88); white-space: nowrap; flex-shrink: 0;
+    }
+    .skip-badge.excused { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.22); color: rgba(255, 255, 255, 0.88); }
+    .skip-badge.unexcused { background: rgba(255, 69, 58, 0.16); border-color: rgba(255, 69, 58, 0.38); color: #ff8a80; }
+    .skip-count {
+      min-width: 28px; height: 28px; padding: 0 7px; border-radius: 10px;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 700; flex-shrink: 0;
+      background: rgba(255, 255, 255, 0.10); border: 1px solid rgba(255, 255, 255, 0.20); color: #fff;
+    }
 
     .week-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .week-nav-label { font-size: 12.5px; font-weight: 600; color: rgba(255, 255, 255, 0.86); text-align: center; flex: 1; padding: 6px 8px; border-radius: 999px; }
@@ -656,7 +670,7 @@
         selectedDay: 'ПН', selectedDate: '', weekOffset: 0, particlesMode: 'snow',
         timerSeconds: 0, lessonTotal: 2400, sliderIndex: 0, calcSubjectIdx: 0, calcWeight: 1, calcVirtual: [],
         activeSheet: null, editingNoteKey: '',
-        status: 'loading', sessionStatus: 'loading', error: '', demo: false, hwArchiveOpen: false, hwFilter: 'all', gradesView: 'subjects',
+        status: 'loading', sessionStatus: 'loading', error: '', demo: false, hwArchiveOpen: false, hwFilter: 'all', gradesView: 'subjects', skipsView: 'subjects',
         schedule: {}, scheduleByDate: {}, homework: [], grades: [], stats: {}, skips: { total: 0, excused: 0, unexcused: 0 }, weather: null,
         done: {}, goals: {}, local: [], notes: {}, info: { mode: 'evening', left: 0, total: 2400 }
       };
@@ -1221,6 +1235,71 @@
       window.toggleHwArchive = function () { state.hwArchiveOpen = !state.hwArchiveOpen; haptic('select'); render(); };
       window.setHwFilter = function (f) { state.hwFilter = f; haptic('select'); render(); };
       window.setGradesView = function (v) { state.gradesView = v; haptic('select'); render(); };
+      window.setSkipsView = function (v) { state.skipsView = v; haptic('select'); render(); };
+
+      function isSkipExcused(reason) {
+        var r = String(reason || '').trim().toLowerCase();
+        if (!r) return false;
+        if (/не\s*уваж|без\s*уваж|прогул/.test(r)) return false;
+        return true;
+      }
+
+      function getSkippedLessons() {
+        var seen = {}, list = [];
+        function pushLesson(l, fallbackDate, idx) {
+          if (!l || !l.skipped) return;
+          var ds = String(l.date || fallbackDate || '').slice(0, 10);
+          var key = ds + '|' + (l.start || '') + '|' + (l.subject || '');
+          if (seen[key]) return;
+          seen[key] = true;
+          var reason = String(l.skip_reason || '').trim();
+          list.push({
+            subject: l.subject || 'Предмет',
+            date: ds,
+            start: l.start || '',
+            end: l.end || '',
+            room: l.room || '',
+            reason: reason,
+            excused: isSkipExcused(reason),
+            lessonIdx: idx
+          });
+        }
+        Object.keys(state.scheduleByDate || {}).forEach(function (ds) {
+          (state.scheduleByDate[ds] || []).forEach(function (l, idx) { pushLesson(l, ds, idx); });
+        });
+        DAYS.forEach(function (d) {
+          (state.schedule[d] || []).forEach(function (l, idx) { pushLesson(l, l.date || d, idx); });
+        });
+        list.sort(function (a, b) {
+          var dc = String(b.date).localeCompare(String(a.date));
+          return dc !== 0 ? dc : String(b.start).localeCompare(String(a.start));
+        });
+        return list;
+      }
+
+      window.openSkipsSubjectSheet = function (subject) {
+        var items = getSkippedLessons().filter(function (x) { return x.subject === subject; });
+        var excused = items.filter(function (x) { return x.excused; }).length;
+        var unexcused = items.length - excused;
+        var rows = items.map(function (it) {
+          var meta = [it.date ? shortDate(it.date) : '', (it.start && it.end) ? (it.start + '–' + it.end) : '', it.reason].filter(Boolean).join(' • ');
+          var badge = '<span class="skip-badge ' + (it.excused ? 'excused' : 'unexcused') + '">' + (it.excused ? 'Уваж.' : 'Без уваж.') + '</span>';
+          var click = it.date ? ' onclick="closeSheet();openLessonSheet(\'' + esc(it.date) + '\',' + it.lessonIdx + ')"' : '';
+          return '<div class="mark-hist-row" style="align-items:center;cursor:pointer"' + click + '>' +
+            '<div class="mark-hist-meta">' +
+              '<div class="mark-hist-title">' + esc(it.date ? shortDate(it.date) : 'Без даты') + (it.start ? ' • ' + esc(it.start) : '') + '</div>' +
+              '<div class="mark-hist-sub">' + esc(it.reason || (it.excused ? 'Уважительная причина' : 'Без уважительной причины')) + '</div>' +
+            '</div>' + badge + '</div>';
+        }).join('');
+        showSheet('skipsSubj',
+          '<div class="sheet-topbar"><div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1">' +
+          iconHTML(subject) +
+          '<div><div style="font-size:19px;font-weight:700">' + esc(subject) + '</div>' +
+          '<div style="font-size:12px;color:var(--text-dim)">Всего: ' + items.length + ' • Уваж.: ' + excused + ' • Без уваж.: ' + unexcused + '</div></div></div>' +
+          closeBtnHTML() + '</div>' +
+          '<div class="marks-history" style="max-height:55vh;margin-top:0">' + (rows || emptyCard('Детали недоступны')) + '</div>'
+        );
+      };
       function matchHwFilter(h) {
         if (state.hwFilter === 'all') return true;
         if (!h.date) return false;
@@ -1501,6 +1580,68 @@
       function renderProfile() {
         function row(title, sub, action) { return '<button class="pressable" style="width:100%;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;text-align:left" onclick="' + action + '"><div><div style="font-size:14.5px;font-weight:500">' + title + '</div><div style="font-size:12px;color:var(--text-dim)">' + sub + '</div></div>' + CHEVRON_SVG + '</button>'; }
         var sk = state.skips || { total: 0, excused: 0, unexcused: 0 };
+        var skippedList = getSkippedLessons();
+        var sViewIdx = state.skipsView === 'recent' ? 1 : 0;
+        var skipsSwitcher = '<div class="segmented" style="margin-bottom:10px">' +
+          '<div class="segmented-thumb" style="width:calc((100% - 6px) / 2);transform:translateX(' + (sViewIdx * 100) + '%)"></div>' +
+          '<button class="segmented-btn ' + (sViewIdx === 0 ? 'active' : '') + '" onclick="setSkipsView(\'subjects\')">Предметы</button>' +
+          '<button class="segmented-btn ' + (sViewIdx === 1 ? 'active' : '') + '" onclick="setSkipsView(\'recent\')">Последние</button>' +
+        '</div>';
+
+        var skipsBody = '';
+        if (!skippedList.length) {
+          skipsBody = emptyCard((sk.total || 0) > 0 ? 'В загруженном расписании нет деталей по пропускам' : 'Пропусков нет');
+        } else if (state.skipsView === 'recent') {
+          var todayIso = addDays(0), yestIso = addDays(-1);
+          var groups = [], groupMap = {};
+          skippedList.forEach(function (it) {
+            var key = it.date || 'unknown';
+            if (!groupMap[key]) {
+              var label = key === todayIso ? 'Сегодня' : (key === yestIso ? 'Вчера' : (key === 'unknown' ? 'Без даты' : shortDate(key)));
+              groupMap[key] = { key: key, label: label, items: [] };
+              groups.push(groupMap[key]);
+            }
+            groupMap[key].items.push(it);
+          });
+          skipsBody = groups.map(function (grp) {
+            var itemsHtml = grp.items.map(function (it) {
+              var sub = [(it.start && it.end) ? (it.start + '–' + it.end) : '', it.reason].filter(Boolean).join(' • ');
+              var badge = '<span class="skip-badge ' + (it.excused ? 'excused' : 'unexcused') + '">' + (it.excused ? 'Уваж.' : 'Без уваж.') + '</span>';
+              return '<button class="item-card glass-card pressable" onclick="openLessonSheet(\'' + esc(it.date) + '\',' + it.lessonIdx + ')">' +
+                '<div class="item-left">' + iconHTML(it.subject) +
+                '<div style="min-width:0">' +
+                  '<div class="item-title">' + esc(it.subject) + '</div>' +
+                  (sub ? '<div class="item-sub tabular">' + esc(sub) + '</div>' : '') +
+                '</div></div>' + badge + '</button>';
+            }).join('');
+            return '<section class="list-stack" style="gap:8px">' +
+              '<div class="section-head"><span class="section-title" style="font-size:13px;color:var(--text-dim);font-weight:600">' + esc(grp.label) + '</span></div>' +
+              itemsHtml + '</section>';
+          }).join('');
+        } else {
+          var subjMap = {};
+          skippedList.forEach(function (it) {
+            var entry = subjMap[it.subject] || (subjMap[it.subject] = { subject: it.subject, total: 0, excused: 0, unexcused: 0 });
+            entry.total++;
+            if (it.excused) entry.excused++;
+            else entry.unexcused++;
+          });
+          var grouped = Object.keys(subjMap).map(function (k) { return subjMap[k]; }).sort(function (a, b) {
+            return b.total - a.total || a.subject.localeCompare(b.subject);
+          });
+          skipsBody = grouped.map(function (st) {
+            var safeSubj = esc(st.subject).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+            return '<button class="item-card glass-card pressable" onclick="openSkipsSubjectSheet(\'' + safeSubj + '\')">' +
+              '<div class="item-left">' + iconHTML(st.subject) +
+              '<div style="min-width:0">' +
+                '<div class="item-title">' + esc(st.subject) + '</div>' +
+                '<div class="item-sub tabular">Уваж.: ' + st.excused + ' • Без уваж.: ' + st.unexcused + '</div>' +
+              '</div></div>' +
+              '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0"><span class="skip-count tabular">' + st.total + '</span>' + CHEVRON_SVG + '</div>' +
+            '</button>';
+          }).join('');
+        }
+
         var weatherSub = (state.weather && typeof state.weather.temp === 'number')
           ? ((state.weather.temp > 0 ? '+' : '') + state.weather.temp + '° • ' + (state.weather.description || (WEATHER_META[state.particlesMode] || {}).label))
           : (WEATHER_META[state.particlesMode] || {}).label;
@@ -1513,6 +1654,11 @@
           '<div class="stat-box"><div class="stat-num tabular">' + (sk.excused || 0) + '</div><div class="stat-lbl">Уваж.</div></div>' +
           '<div class="stat-box"><div class="stat-num tabular">' + (sk.unexcused || 0) + '</div><div class="stat-lbl">Без уваж.</div></div>' +
           '</div></div>' +
+          '<section class="list-stack" style="gap:8px">' +
+            '<div class="section-head"><span class="section-title">Прогулы</span><span style="font-size:12px;color:var(--text-dim)">' + (state.skipsView === 'recent' ? 'По дате' : 'По предметам') + '</span></div>' +
+            skipsSwitcher +
+            '<div class="list-stack">' + skipsBody + '</div>' +
+          '</section>' +
           '<div class="glass-card snow-surface" style="overflow:hidden">' +
           row('Погода и атмосфера', weatherSub, 'openWeatherSheet()') +
           row('Обновить данные', 'Загрузить заново с сервера', 'retryLoad()') +
