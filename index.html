@@ -95,7 +95,7 @@
       position: sticky; top: 0; z-index: 25;
       padding: calc(12px + var(--safe-top)) 16px 10px;
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      background: linear-gradient(180deg, rgba(0, 0, 0, 0.62) 0%, rgba(0, 0, 0, 0.24) 68%, transparent 100%);
+      background: linear-gradient(180deg, rgba(0, 0, 0, 0.86) 0%, rgba(0, 0, 0, 0.42) 68%, transparent 100%);
       backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
     }
     .user-chip { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -244,7 +244,8 @@
     }
     .walt-slide::before { background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.34) 50%, transparent); }
     .walt-dots { display: flex; justify-content: center; align-items: center; gap: 5px; margin-top: 8px; }
-    .walt-dot { width: 6px; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.25); transition: width 0.3s var(--spring-press), background-color 0.25s ease; }
+    .walt-dot { position: relative; width: 6px; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.25); transition: width 0.3s var(--spring-press), background-color 0.25s ease; }
+    .walt-dot::after { content: ""; position: absolute; inset: -10px -6px; }
     .walt-dot.active { width: 20px; background: #FFFFFF; }
 
     .section-head { display: flex; align-items: center; justify-content: space-between; padding: 0 4px; }
@@ -256,8 +257,11 @@
     .list-stack { display: flex; flex-direction: column; gap: 10px; }
     .item-card {
       padding: 13px 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; width: 100%;
-      background: linear-gradient(165deg, rgba(255, 255, 255, 0.068) 0%, rgba(255, 255, 255, 0.024) 100%);
+      background: linear-gradient(165deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.032) 100%);
       border-color: rgba(255, 255, 255, 0.08); border-top-color: rgba(255, 255, 255, 0.15);
+    }
+    .item-card.glass-card {
+      backdrop-filter: none; -webkit-backdrop-filter: none;
     }
     .item-card.pressable:active { background: linear-gradient(165deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.05) 100%); }
     .item-left { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
@@ -277,8 +281,8 @@
     }
     .mark-5 { background: #fff; border: 1px solid #fff; color: #000; }
     .mark-4 { background: transparent; border: 1.5px solid #fff; color: #fff; }
-    .mark-3 { background: transparent; border: 1.5px dashed #bbb; color: #ddd; }
-    .mark-2 { background: transparent; border: 3px double #999; color: #bbb; }
+    .mark-3 { background: rgba(255, 255, 255, 0.03); border: 1.5px dashed rgba(255, 255, 255, 0.55); color: rgba(255, 255, 255, 0.86); }
+    .mark-2 { background: rgba(255, 255, 255, 0.06); border: 2px solid rgba(255, 255, 255, 0.38); color: rgba(255, 255, 255, 0.65); box-shadow: inset 0 0 0 2px #0a0a0a; }
 
     .week-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .week-nav-label { font-size: 12.5px; font-weight: 600; color: rgba(255, 255, 255, 0.86); text-align: center; flex: 1; padding: 6px 8px; border-radius: 999px; }
@@ -411,8 +415,15 @@
     .confetti-piece { position: fixed; width: 8px; height: 8px; border-radius: 2px; pointer-events: none; z-index: 90; animation: confettiFly 0.9s var(--spring-press) forwards; }
     @keyframes confettiFly { 0% { transform: translate(0, 0) rotate(0deg) scale(1); opacity: 1; } 100% { transform: translate(var(--tx), var(--ty)) rotate(var(--rot)) scale(0.35); opacity: 0; } }
 
-    .skeleton { animation: sk 1.2s ease-in-out infinite alternate; }
-    @keyframes sk { to { opacity: .45; } }
+    .skeleton {
+      background: linear-gradient(110deg, rgba(255, 255, 255, 0.05) 30%, rgba(255, 255, 255, 0.12) 50%, rgba(255, 255, 255, 0.05) 70%);
+      background-size: 200% 100%;
+      animation: skShimmer 1.3s ease-in-out infinite;
+    }
+    @keyframes skShimmer {
+      0% { background-position: 100% 0; }
+      100% { background-position: -100% 0; }
+    }
 
     /* Сугробы на карточках */
     .glass-hero, .walt-slide, .bottom-dock { overflow: visible !important; }
@@ -645,7 +656,7 @@
         selectedDay: 'ПН', selectedDate: '', weekOffset: 0, particlesMode: 'snow',
         timerSeconds: 0, lessonTotal: 2400, sliderIndex: 0, calcSubjectIdx: 0, calcWeight: 1, calcVirtual: [],
         activeSheet: null, editingNoteKey: '',
-        status: 'loading', sessionStatus: 'loading', error: '', demo: false, hwArchiveOpen: false, hwFilter: 'all',
+        status: 'loading', sessionStatus: 'loading', error: '', demo: false, hwArchiveOpen: false, hwFilter: 'all', gradesView: 'subjects',
         schedule: {}, scheduleByDate: {}, homework: [], grades: [], stats: {}, skips: { total: 0, excused: 0, unexcused: 0 }, weather: null,
         done: {}, goals: {}, local: [], notes: {}, info: { mode: 'evening', left: 0, total: 2400 }
       };
@@ -1209,6 +1220,7 @@
       window.setHeroView = function (v) { state.heroView = v; haptic('select'); render(); };
       window.toggleHwArchive = function () { state.hwArchiveOpen = !state.hwArchiveOpen; haptic('select'); render(); };
       window.setHwFilter = function (f) { state.hwFilter = f; haptic('select'); render(); };
+      window.setGradesView = function (v) { state.gradesView = v; haptic('select'); render(); };
       function matchHwFilter(h) {
         if (state.hwFilter === 'all') return true;
         if (!h.date) return false;
@@ -1404,25 +1416,85 @@
       }
 
       function renderGrades() {
-        var cards = state.grades.map(function (g, i) {
-          var st = state.stats[g.subject];
-          var avgNum = st ? st.avg : calcAvg(g.marks);
-          var tip = '';
-          if (st && st.need_for_5 > 0) tip = 'До 5 нужно: ' + st.need_for_5 + ' пятёрок';
-          else if (st && avgNum < 3.5 && st.need_for_4 > 0) tip = 'До 4 нужно: ' + st.need_for_4 + ' четвёрок';
-          else if (st && avgNum >= 4.5) tip = 'Идёт на 5';
-          var badges = g.marks.map(function (m) { return markHTML(m.v, m.w); }).join('') +
-            g.other.map(function (m) { return '<span class="mark-badge">' + esc(m.v) + '</span>'; }).join('');
-          var border = (st && st.borderline) ? 'border:1px solid #fff;' : '';
-          return '<button class="glass-card snow-surface pressable" style="padding:15px;text-align:left;width:100%;' + border + '" onclick="openCalcSheet(' + i + ')">' +
-            '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:' + (tip ? '6px' : '12px') + '">' +
-            '<div style="display:flex;align-items:center;gap:10px">' + iconHTML(g.subject) + '<span style="font-size:15px;font-weight:600">' + esc(g.subject) + '</span></div>' +
-            '<span class="tabular" style="font-size:15px;font-weight:700">' + (g.marks.length ? Number(avgNum).toFixed(2) : '—') + '</span></div>' +
-            (tip ? '<div style="font-size:11.5px;color:var(--text-dim);margin-bottom:10px">' + tip + '</div>' : '') +
-            '<div style="display:flex;flex-wrap:wrap;gap:7px">' + badges + '</div></button>';
-        }).join('');
-        return '<div class="tab-pane">' + pageHead('Оценки', 'Нажми на предмет для калькулятора и деталей', '<div class="avg-pill tabular">★ ' + overallAvg() + '</div>') +
-          '<div class="list-stack">' + (cards || emptyCard('Оценок пока нет')) + '</div></div>';
+        var viewIdx = state.gradesView === 'recent' ? 1 : 0;
+        var switcher = '<div class="segmented" style="margin-bottom:2px">' +
+          '<div class="segmented-thumb" style="width:calc((100% - 6px) / 2);transform:translateX(' + (viewIdx * 100) + '%)"></div>' +
+          '<button class="segmented-btn ' + (viewIdx === 0 ? 'active' : '') + '" onclick="setGradesView(\'subjects\')">Предметы</button>' +
+          '<button class="segmented-btn ' + (viewIdx === 1 ? 'active' : '') + '" onclick="setGradesView(\'recent\')">Последние</button>' +
+        '</div>';
+
+        var bodyHtml;
+        if (state.gradesView === 'recent') {
+          var flat = [];
+          state.grades.forEach(function (g, subjIdx) {
+            g.marks.forEach(function (m) {
+              flat.push({ subjIdx: subjIdx, subject: g.subject, v: m.v, w: m.w, isNum: true, date: m.date || '', work_type: m.work_type || '', work_name: m.work_name || '', comment: m.comment || '' });
+            });
+            g.other.forEach(function (m) {
+              flat.push({ subjIdx: subjIdx, subject: g.subject, v: m.v, w: 1, isNum: false, date: m.date || '', work_type: m.work_type || '', work_name: m.work_name || '', comment: m.comment || '' });
+            });
+          });
+          flat.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
+
+          if (!flat.length) {
+            bodyHtml = emptyCard('Оценок пока нет');
+          } else {
+            var todayIso = addDays(0), yestIso = addDays(-1);
+            var groups = [], groupMap = {};
+            flat.forEach(function (item) {
+              var key = item.date || 'unknown';
+              if (!groupMap[key]) {
+                var label = key === todayIso ? 'Сегодня' : (key === yestIso ? 'Вчера' : (key === 'unknown' ? 'Без даты' : shortDate(key)));
+                groupMap[key] = { key: key, label: label, items: [] };
+                groups.push(groupMap[key]);
+              }
+              groupMap[key].items.push(item);
+            });
+            bodyHtml = groups.map(function (grp) {
+              var rows = grp.items.map(function (m) {
+                var work = [m.work_type, m.work_name].filter(Boolean).join(' • ');
+                var badge = m.isNum ? markHTML(m.v, m.w) : '<span class="mark-badge">' + esc(m.v) + '</span>';
+                return '<button class="item-card glass-card pressable" onclick="openCalcSheet(' + m.subjIdx + ')">' +
+                  '<div class="item-left">' + iconHTML(m.subject) +
+                  '<div style="min-width:0">' +
+                    '<div class="item-title">' + esc(m.subject) + '</div>' +
+                    (work ? '<div class="item-sub">' + esc(work) + '</div>' : '') +
+                    (m.comment ? '<div class="mark-hist-comment" style="margin-top:4px">' + esc(m.comment) + '</div>' : '') +
+                  '</div></div>' +
+                  badge +
+                '</button>';
+              }).join('');
+              return '<section class="list-stack" style="gap:8px">' +
+                '<div class="section-head"><span class="section-title" style="font-size:13px;color:var(--text-dim);font-weight:600">' + esc(grp.label) + '</span></div>' +
+                rows +
+              '</section>';
+            }).join('');
+          }
+        } else {
+          var cards = state.grades.map(function (g, i) {
+            var st = state.stats[g.subject];
+            var avgNum = st ? st.avg : calcAvg(g.marks);
+            var tip = '';
+            if (st && st.need_for_5 > 0) tip = 'До 5 нужно: ' + st.need_for_5 + ' пятёрок';
+            else if (st && avgNum < 3.5 && st.need_for_4 > 0) tip = 'До 4 нужно: ' + st.need_for_4 + ' четвёрок';
+            else if (st && avgNum >= 4.5) tip = 'Идёт на 5';
+            var badges = g.marks.map(function (m) { return markHTML(m.v, m.w); }).join('') +
+              g.other.map(function (m) { return '<span class="mark-badge">' + esc(m.v) + '</span>'; }).join('');
+            var border = (st && st.borderline) ? 'border:1px solid #fff;' : '';
+            return '<button class="glass-card snow-surface pressable" style="padding:15px;text-align:left;width:100%;' + border + '" onclick="openCalcSheet(' + i + ')">' +
+              '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:' + (tip ? '6px' : '12px') + '">' +
+              '<div style="display:flex;align-items:center;gap:10px">' + iconHTML(g.subject) + '<span style="font-size:15px;font-weight:600">' + esc(g.subject) + '</span></div>' +
+              '<span class="tabular" style="font-size:15px;font-weight:700">' + (g.marks.length ? Number(avgNum).toFixed(2) : '—') + '</span></div>' +
+              (tip ? '<div style="font-size:11.5px;color:var(--text-dim);margin-bottom:10px">' + tip + '</div>' : '') +
+              '<div style="display:flex;flex-wrap:wrap;gap:7px">' + badges + '</div></button>';
+          }).join('');
+          bodyHtml = cards || emptyCard('Оценок пока нет');
+        }
+
+        var sub = state.gradesView === 'recent' ? 'Лента оценок по дате' : 'Нажми на предмет для калькулятора и деталей';
+        return '<div class="tab-pane">' + pageHead('Оценки', sub, '<div class="avg-pill tabular">★ ' + overallAvg() + '</div>') +
+          switcher +
+          '<div class="list-stack">' + bodyHtml + '</div></div>';
       }
 
       function userName() { return tgUser().first_name || 'Ученик'; }
