@@ -1141,7 +1141,8 @@ body.snow-active .snow-cap{display:block}
       var CLOSE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M18 6L6 18M6 6l12 12"/></svg>';
 
       function iconHTML(name) {
-        var m = SUBJECTS[name] || {
+        var key = /англ|иностр/i.test(name) ? 'Англ. яз.' : /геометр|матем|алгебр/i.test(name) ? 'Алгебра' : /истор/i.test(name) ? 'История' : name;
+  var m = SUBJECTS[key] || {
           color: '#FFFFFF', bg: 'rgba(255,255,255,0.1)', border: 'rgba(255,255,255,0.18)',
           svg: '<circle cx="12" cy="12" r="5" stroke="currentColor" stroke-width="1.8" fill="none"/>'
         };
@@ -1158,107 +1159,169 @@ body.snow-active .snow-cap{display:block}
       }
 
       /* ======================================================================
-         3. State & Realistic Data
-         ====================================================================== */
-      var TABS = ['diary', 'schedule', 'homework', 'grades', 'profile'];
-      var WEATHER_MODES = ['snow', 'rain', 'sparks', 'off'];
-      var WEATHER_META = {
-        snow: { temp: '−7°', label: 'Снег', feels: '−13°', desc: 'Лёгкий снегопад' },
-        rain: { temp: '+2°', label: 'Дождь', feels: '−1°', desc: 'Небольшой дождь' },
-        sparks: { temp: '−4°', label: 'Искры', feels: '−8°', desc: 'Новогодний режим' },
-        off: { temp: '−6°', label: 'Ясно', feels: '−10°', desc: 'Без осадков' }
-      };
+   3. Config, State, API
+====================================================================== */
+var API_BASE_URL = 'https://diary-backend-58kv.onrender.com';
+var TABS = ['diary', 'schedule', 'homework', 'grades', 'profile'];
+var WEATHER_MODES = ['snow', 'rain', 'sparks', 'off'];
+var WEATHER_META = { snow: { label: 'Снег', desc: 'Снегопад' }, rain: { label: 'Дождь', desc: 'Дождь' }, sparks: { label: 'Искры', desc: 'Новогодний режим' }, off: { label: 'Ясно', desc: 'Без осадков' } };
+var DAYS = ['ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ'];
+var DAY_NAMES = { 'ПН': 'понедельник', 'ВТ': 'вторник', 'СР': 'среда', 'ЧТ': 'четверг', 'ПТ': 'пятница', 'СБ': 'суббота' };
 
-      var state = {
-        activeTab: 'diary',
-        dayMode: 'lesson',
-        selectedDay: 'ПН',
-        particlesMode: 'snow',
-        timerSeconds: 14 * 60 + 28,
-        lessonTotal: 40 * 60,
-        sliderIndex: 0,
-        calcSubjectIdx: 0,
-        calcWeight: 1,
-        calcVirtual: [],
-        activeSheet: null,
+var state = {
+  activeTab: 'diary', pickedMode: null, dayMode: 'evening', selectedDay: 'ПН', particlesMode: 'snow',
+  timerSeconds: 0, lessonTotal: 2400, sliderIndex: 0, calcSubjectIdx: 0, calcWeight: 1, calcVirtual: [], activeSheet: null,
+  status: 'loading', error: '', notice: '', demo: false,
+  schedule: {}, homework: [], grades: [], done: {}, goals: {}, local: []
+};
+var SLIDES = [];
 
-        schedule: {
-          'ПН': [
-            { id: 'l1', time: '08:00–08:40', name: 'РоВ', room: 'В407', hw: 'Без ДЗ', topic: 'Новогодние традиции России', marks: [] },
-            { id: 'l2', time: '08:50–09:30', name: 'История', room: 'В407', hw: '§19, даты', topic: 'Внешняя политика XIX века', marks: [5] },
-            { id: 'l3', time: '09:40–10:20', name: 'Англ. яз.', room: 'В210', hw: 'Ss2 абзац', topic: 'Unit 4: Future Tech', marks: [5] },
-            { id: 'l4', time: '10:35–11:15', name: 'Биология', room: 'В127', hw: 'Стр. 112–115', topic: 'Нервная система человека', marks: [4] },
-            { id: 'l5', time: '11:30–12:10', name: 'Алгебра', room: 'В408', hw: '§27–28', topic: 'Арифметическая прогрессия', marks: [5, 4], live: true },
-            { id: 'l6', time: '12:25–13:05', name: 'Русский язык', room: 'В114', hw: 'Упр. 103', topic: 'Сложноподчинённые предложения', marks: [5] },
-            { id: 'l7', time: '13:15–13:55', name: 'Физкультура', room: 'Зал', hw: 'Форма', topic: 'Волейбол: подача', marks: [] }
-          ],
-          'ВТ': [
-            { id: 'l8', time: '08:00–08:40', name: 'Информатика', room: 'В305', hw: 'Тест Python', topic: 'Циклы и списки', marks: [] },
-            { id: 'l9', time: '08:50–09:30', name: 'Литература', room: 'В407', hw: 'Ссылка Госуслуги', topic: 'Герой нашего времени', marks: [] },
-            { id: 'l10', time: '09:40–10:20', name: 'Физика', room: 'В201', hw: '§27–28', topic: 'Закон сохранения импульса', marks: [] },
-            { id: 'l11', time: '10:35–11:15', name: 'Алгебра', room: 'В408', hw: '№ 580, 582', topic: 'Сумма n членов прогрессии', marks: [] },
-            { id: 'l12', time: '11:30–12:10', name: 'Англ. яз.', room: 'В210', hw: 'WB p. 44', topic: 'Reading & Speaking', marks: [] }
-          ],
-          'СР': [
-            { id: 'l13', time: '08:50–09:30', name: 'Алгебра', room: 'В408', hw: 'Подготовка к КР', topic: 'Контрольная работа', marks: [] },
-            { id: 'l14', time: '09:40–10:20', name: 'Русский язык', room: 'В114', hw: 'Упр. 108', topic: 'Пунктуация в СПП', marks: [] },
-            { id: 'l15', time: '10:35–11:15', name: 'История', room: 'В407', hw: '§20', topic: 'Реформы Александра II', marks: [] }
-          ],
-          'ЧТ': [], 'ПТ': [], 'СБ': []
-        },
+function tgUser() { var tg = getTG(); return (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) || {}; }
+function storeKey(name) { return 'diary:' + (tgUser().id || 'guest') + ':' + name; }
+function readStore(name, fallback) { try { return JSON.parse(localStorage.getItem(storeKey(name))) || fallback; } catch (e) { return fallback; } }
+function writeStore(name, value) { try { localStorage.setItem(storeKey(name), JSON.stringify(value)); } catch (e) {} }
 
-        homework: [
-          { id: 'hw1', subject: 'Англ. яз.', due: 'до 29 дек', text: 'Ss2 учить 1 абзац из стиха (на выбор)', done: false },
-          { id: 'hw2', subject: 'Информатика', due: 'до 29 дек', text: 'Теоретический материал и проверочный тест', done: false },
-          { id: 'hw3', subject: 'Физика', due: 'до 29 дек', text: '§27–28, разобрать задачи 1–3 на импульс', done: false },
-          { id: 'hw4', subject: 'Русский язык', due: 'до 30 дек', text: 'Упражнение № 103 письменно в тетради', done: true }
-        ],
+function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function isoDate(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function addDays(n) { var d = new Date(); d.setDate(d.getDate() + n); return isoDate(d); }
+function shortDate(s) { var d = new Date(s + 'T12:00'); return isNaN(d) ? '' : d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }).replace('.', ''); }
+function minutes(t) { var p = String(t || '').split(':'); return +p[0] * 60 + +p[1]; }
 
-        grades: [
-          { subject: 'Алгебра', marks: [{ v: 5, w: 2 }, { v: 5, w: 1 }, { v: 4, w: 1 }, { v: 5, w: 1 }, { v: 4, w: 1 }, { v: 5, w: 2 }] },
-          { subject: 'Англ. яз.', marks: [{ v: 5, w: 1 }, { v: 5, w: 1 }, { v: 4, w: 1 }, { v: 5, w: 1 }, { v: 5, w: 1 }] },
-          { subject: 'Биология', marks: [{ v: 4, w: 1 }, { v: 5, w: 1 }, { v: 5, w: 1 }, { v: 4, w: 1 }] },
-          { subject: 'Физика', marks: [{ v: 5, w: 1 }, { v: 4, w: 2 }, { v: 3, w: 1 }, { v: 5, w: 1 }, { v: 4, w: 1 }] },
-          { subject: 'Русский язык', marks: [{ v: 5, w: 1 }, { v: 5, w: 1 }, { v: 4, w: 1 }, { v: 5, w: 1 }] }
-        ]
-      };
+/* Демо-данные: только вне Telegram или по кнопке на экране ошибки */
+function mockData() {
+  var names = ['Алгебра', 'Физика', 'История', 'Русский язык'], schedule = {};
+  var monday = -((new Date().getDay() + 6) % 7);
+  DAYS.forEach(function (d, i) {
+    schedule[d] = i > 4 ? [] : names.map(function (n, j) {
+      return { subject: n, start: ['08:30', '09:25', '10:30', '11:25'][j], end: ['09:15', '10:10', '11:15', '12:10'][j], room: '30' + (j + 1), teacher: 'Преподаватель', theme: 'Демо-тема', date: addDays(monday + i), skipped: false, skip_reason: '' };
+    });
+  });
+  return {
+    schedule: schedule,
+    homework: [{ id: 'm1', subject: 'Алгебра', description: 'Демо-задание', issue_date: addDays(-2), plan_ready_date: addDays(1), materials: [] }],
+    grades: names.map(function (n, i) { return { id: 'g' + i, subject: n, value: String(5 - (i % 2)), value2: null, weight: 1, date: addDays(-i), work_type: 'Ответ на уроке', work_name: '', comment: '' }; })
+  };
+}
 
-      var SLIDES = [
-        {
-          title: 'Успеваемость за неделю: <span style="color:#30D158">+0.12</span>',
-          sub: 'Ты в топ-5 класса • Отличный темп',
-          bg: 'linear-gradient(110deg, rgba(48,209,88,0.18), rgba(255,255,255,0.04))',
-          border: 'rgba(48,209,88,0.32)',
-          emoji: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>',
-          action: "switchTab('grades')"
-        },
-        {
-          title: 'Стрик: <span style="color:#FFD60A">5 дней</span> без троек',
-          sub: 'Личный рекорд второй четверти',
-          bg: 'linear-gradient(110deg, rgba(255,159,10,0.2), rgba(255,255,255,0.04))',
-          border: 'rgba(255,159,10,0.32)',
-          emoji: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 3-6 1 2 2 2 2 2 1-2 1-4 1-7z"/></svg>',
-          action: "openShareSheet()"
-        },
-        {
-          title: 'Итог недели — поделиться в Telegram',
-          sub: 'Готовая карточка для друзей',
-          bg: 'linear-gradient(110deg, rgba(10,132,255,0.22), rgba(255,255,255,0.04))',
-          border: 'rgba(10,132,255,0.35)',
-          emoji: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3L3 11l7 3 3 7 8-18zM10 14l5-5"/></svg>',
-          action: "openShareSheet()"
-        },
-        {
-          title: 'Контрольная по алгебре',
-          sub: 'В среду • Арифметическая прогрессия',
-          bg: 'linear-gradient(110deg, rgba(255,69,58,0.22), rgba(255,255,255,0.04))',
-          border: 'rgba(255,69,58,0.36)',
-          emoji: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h5"/></svg>',
-          action: "switchTab('schedule')"
-        }
-      ];
+async function fetchDiaryData() {
+  var tg = getTG(), initData = tg && tg.initData;
+  if (!initData) return { demo: true, data: mockData() };
+  var abort = new AbortController(), timer = setTimeout(function () { abort.abort(); }, 70000);
+  try {
+    var res = await fetch(API_BASE_URL + '/api/diary', { headers: { 'X-Telegram-Init-Data': initData }, signal: abort.signal, cache: 'no-store' });
+    if (res.status === 401) { var e401 = new Error('Сессия Госуслуг истекла, обновите куки'); e401.auth = true; throw e401; }
+    if (!res.ok) throw new Error('Сервер ответил ошибкой ' + res.status);
+    var data = await res.json();
+    if (!data || !data.schedule || !Array.isArray(data.homework) || !Array.isArray(data.grades)) throw new Error('Сервер прислал данные в неожиданном формате');
+    return { demo: false, data: data };
+  } catch (err) {
+    if (err.name === 'AbortError') throw new Error('Сервер не ответил вовремя');
+    if (err instanceof TypeError) throw new Error('Не удалось связаться с сервером');
+    throw err;
+  } finally { clearTimeout(timer); }
+}
 
-      /* ======================================================================
+/* JSON бэкенда -> state */
+function applyData(data) {
+  state.schedule = {};
+  DAYS.forEach(function (d) {
+    state.schedule[d] = (data.schedule[d] || []).slice().sort(function (a, b) { return minutes(a.start) - minutes(b.start); });
+  });
+  var bySubject = {};
+  data.grades.slice().sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); }).forEach(function (g) {
+    var s = bySubject[g.subject] || (bySubject[g.subject] = { subject: g.subject, marks: [], other: [], goal: state.goals[g.subject] });
+    [g.value, g.value2].forEach(function (raw) {
+      if (raw == null || raw === '') return;
+      var v = Number(raw);
+      if (v >= 1 && v <= 5 && v % 1 === 0) s.marks.push({ v: v, w: Number(g.weight) || 1, date: g.date });
+      else s.other.push({ v: raw, date: g.date });
+    });
+  });
+  state.grades = Object.keys(bySubject).sort().map(function (k) { return bySubject[k]; });
+  var server = data.homework.map(function (h) {
+    return { id: String(h.id), subject: h.subject, text: h.description, date: h.plan_ready_date, materials: h.materials || [] };
+  });
+  state.homework = state.local.concat(server).map(function (h) {
+    h.done = !!state.done[h.id];
+    h.due = h.date ? 'до ' + shortDate(h.date) : 'без срока';
+    return h;
+  }).sort(function (a, b) { return String(a.date || '9').localeCompare(String(b.date || '9')); });
+}
+
+/* Новые оценки = те, которых не было в прошлом кэше. Первый запуск ничего не анимирует */
+function announceNewGrades(grades) {
+  var seen = readStore('seen', null), keys = grades.map(function (g) { return [g.id, g.value, g.value2].join('|'); });
+  writeStore('seen', keys);
+  if (!seen || !window.showGrade) return;
+  grades.filter(function (g, i) { return seen.indexOf(keys[i]) < 0; })
+    .sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); }).slice(0, 4)
+    .forEach(function (g) {
+      [g.value, g.value2].forEach(function (v) { if (Number(v) >= 2 && Number(v) <= 5) window.showGrade(Number(v), g.subject); });
+    });
+}
+
+var loading = false;
+async function refresh() {
+  if (loading) return;
+  loading = true;
+  try {
+    var result = await fetchDiaryData();
+    state.demo = result.demo;
+    state.notice = result.demo ? 'Демо-данные: откройте дневник через Telegram' : '';
+    applyData(result.data);
+    state.status = 'ready';
+    if (!result.demo) writeStore('data', result.data);
+    syncClock();
+    render();
+    if (!result.demo) announceNewGrades(result.data.grades);
+  } catch (err) {
+    var cached = readStore('data', null);
+    state.error = err.message;
+    if (cached) { applyData(cached); state.status = 'ready'; state.notice = err.message + (err.auth ? '' : '. Показаны сохранённые данные'); }
+    else state.status = 'error';
+    syncClock();
+    render();
+  } finally { loading = false; }
+}
+
+window.retryLoad = function () { state.status = 'loading'; render(); refresh(); };
+window.showDemo = function () { state.demo = true; state.notice = 'Демо-данные'; applyData(mockData()); state.status = 'ready'; syncClock(); render(); };
+
+/* Текущий урок по времени телефона */
+function todayName() { return DAYS[new Date().getDay() - 1] || null; }
+function todayLessons() {
+  var list = state.schedule[todayName()] || [];
+  return list.filter(function (l) { return !l.date || l.date === addDays(0); });
+}
+function dayInfo() {
+  var now = new Date(), sec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+  var list = todayLessons().filter(function (l) { return !l.skipped; });
+  for (var i = 0; i < list.length; i++) {
+    var a = minutes(list[i].start) * 60, b = minutes(list[i].end) * 60;
+    if (sec < a) return { mode: i ? 'break' : 'lesson', before: true, next: list[i], left: a - sec, total: i ? a - minutes(list[i - 1].end) * 60 : a - sec };
+    if (sec < b) return { mode: 'lesson', now: list[i], next: list[i + 1], left: b - sec, total: b - a };
+  }
+  return { mode: 'evening', left: 0, total: 2400 };
+}
+function syncClock() {
+  var info = dayInfo();
+  state.info = info;
+  state.dayMode = state.pickedMode || info.mode;
+  state.timerSeconds = info.left;
+  state.lessonTotal = Math.max(1, info.total);
+}
+
+/* Следующий учебный день */
+function nextSchoolDay() {
+  var today = DAYS.indexOf(todayName());
+  for (var n = 1; n <= 6; n++) {
+    var d = DAYS[(today + n) % 6];
+    if ((state.schedule[d] || []).length) return d;
+  }
+  return null;
+}
+
+/* ======================================================================
          4. Utility Helpers
          ====================================================================== */
       function formatTimer(sec) {
@@ -1311,326 +1374,173 @@ body.snow-active .snow-cap{display:block}
         }
       }
 
-      function lessonInfoHTML(i) {
-        var l = state.schedule['ПН'][i];
-        if (!l) return '';
-        return '<div class="lesson-info"><div style="font-weight:600">' + (i + 1) + '. ' + l.name + ' · ' + l.room + '</div>' +
-          '<div class="tabular">' + l.time + ' · ' + l.topic + '</div>' +
-          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>ДЗ: ' + l.hw + '</span><span style="display:flex;gap:4px">' +
-          l.marks.map(function (v) { return markHTML(v); }).join('') + '</span></div></div>';
-      }
+      function lessonMarks(l) {
+  var g = state.grades.find(function (x) { return x.subject === l.subject; });
+  return g ? g.marks.filter(function (m) { return m.date === l.date; }).map(function (m) { return markHTML(m.v); }).join('') : '';
+}
+function lessonHw(l) { return state.homework.filter(function (h) { return h.subject === l.subject && h.date === l.date; }).map(function (h) { return h.text; }).join('; '); }
 
-      window.pickLesson = function (i, el) {
-        state.pickedLesson = state.pickedLesson === i ? null : i;
-        haptic('select');
-        var card = el.closest('.day-track');
-        card.querySelectorAll('.seg-lesson').forEach(function (s, n) { s.classList.toggle('picked', n === state.pickedLesson); });
-        document.getElementById('lesson-info').innerHTML = lessonInfoHTML(state.pickedLesson);
-      };
+function lessonInfoHTML(i) {
+  var l = todayLessons()[i];
+  if (!l) return '';
+  return '<div class="lesson-info"><div style="font-weight:600">' + (i + 1) + '. ' + esc(l.subject) + ' · ' + esc(l.room) + '</div>' +
+    '<div class="tabular">' + esc(l.start) + '–' + esc(l.end) + (l.theme ? ' · ' + esc(l.theme) : '') + '</div>' +
+    '<div style="display:flex;justify-content:space-between;gap:8px"><span>ДЗ: ' + esc(lessonHw(l) || 'нет') + '</span><span style="display:flex;gap:4px">' + lessonMarks(l) + '</span></div></div>';
+}
 
-      function renderProgressTrack() {
-        var html = '<div class="day-track">';
-        var elapsed = state.lessonTotal - state.timerSeconds;
-        var pct = Math.max(8, Math.min(100, Math.round((elapsed / state.lessonTotal) * 100)));
-        var urgent = state.timerSeconds < 300;
-        for (var i = 0; i < 7; i++) {
-          var w = 0, cls = '';
-          if (state.dayMode === 'evening' || i < 4) w = 100;
-          else if (i === 4 && state.dayMode === 'lesson') { w = pct; cls = urgent ? 'urgent-lesson' : 'active-lesson'; }
-          else if (i === 4 && state.dayMode === 'break') w = 100;
-          html += '<div class="seg-lesson' + (state.pickedLesson === i ? ' picked' : '') + '" role="button" tabindex="0" aria-label="Урок ' + (i + 1) + '" onclick="pickLesson(' + i + ', this)"><div class="seg-fill ' + cls + '" style="width:' + w + '%"></div></div>';
-          if (i < 6) {
-            html += '<div class="seg-break ' + (state.dayMode === 'break' && i === 4 ? 'active-break' : '') + '"></div>';
-          }
-        }
-        html += '</div>';
-        return html + '<div id="lesson-info" aria-live="polite">' + lessonInfoHTML(state.pickedLesson) + '</div>';
-      }
+window.pickLesson = function (i, el) {
+  state.pickedLesson = state.pickedLesson === i ? null : i;
+  haptic('select');
+  el.closest('.day-track').querySelectorAll('.seg-lesson').forEach(function (s, n) { s.classList.toggle('picked', n === state.pickedLesson); });
+  document.getElementById('lesson-info').innerHTML = lessonInfoHTML(state.pickedLesson);
+};
 
-      function syncWeatherUI() {
+function renderProgressTrack() {
+  var list = todayLessons(), now = new Date(), min = now.getHours() * 60 + now.getMinutes();
+  if (!list.length) return '';
+  var html = list.map(function (l, i) {
+    var a = minutes(l.start), b = minutes(l.end), pct = Math.max(0, Math.min(100, (min - a) / (b - a) * 100));
+    var cls = pct > 0 && pct < 100 ? (b - min < 5 ? 'urgent-lesson' : 'active-lesson') : '';
+    return '<div class="seg-lesson' + (state.pickedLesson === i ? ' picked' : '') + '" role="button" tabindex="0" aria-label="Урок ' + (i + 1) + '" onclick="pickLesson(' + i + ', this)"><div class="seg-fill ' + cls + '" style="width:' + pct + '%"></div></div>';
+  }).join('<div class="seg-break"></div>');
+  return '<div class="day-track">' + html + '</div><div id="lesson-info" aria-live="polite">' + lessonInfoHTML(state.pickedLesson) + '</div>';
+}
+
+function syncWeatherUI() {
         var m = WEATHER_META[state.particlesMode] || WEATHER_META.snow;
         document.body.classList.toggle('snow-active', state.particlesMode === 'snow');
         document.body.classList.toggle('rain-active', state.particlesMode === 'rain');
         var t = document.getElementById('weather-temp');
         var l = document.getElementById('weather-label');
-        if (t) t.textContent = m.temp;
+        if (t) { t.textContent = ''; t.style.display = 'none'; if (t.nextElementSibling) t.nextElementSibling.style.display = 'none'; }
         if (l) l.textContent = m.label;
       }
 
-      /* ======================================================================
-         5. Tab Renderers
-         ====================================================================== */
-      function isTomorrow(h) { return /29 дек|завтра/i.test(h.due); }
+      window.setHwFilter = function (f) { state.hwFilter = f; haptic('select'); render(); };
 
-      function tomorrowHTML() {
-        var day = state.schedule['ВТ'];
-        var names = day.map(function (l) { return l.name; });
-        var left = state.homework.filter(function (h) { return !h.done && isTomorrow(h); }).length;
-        return '<section class="glass-card tomorrow-card" style="padding:15px;font-size:13px;line-height:1.6">' +
-          '<div style="font-size:15px;font-weight:600">Что взять завтра</div>' +
-          '<div>Учебники и тетради: ' + names.join(', ') + '</div>' +
-          (names.indexOf('Физкультура') > -1 ? '<div>Не забудь спортивную форму</div>' : '') +
-          '<div style="color:var(--text-dim)">Первый урок в ' + day[0].time.split('–')[0] + ' · заданий не сделано: ' + left + '</div></section>';
-      }
+/* ======================================================================
+   5. Tab Renderers
+====================================================================== */
+var CHECK_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5L20 7"/></svg>';
+function isTomorrow(h) { return h.date === addDays(1); }
+function emptyCard(text) { return '<div class="glass-card snow-surface" style="padding:18px;text-align:center;color:var(--text-dim);font-size:13px">' + text + '</div>'; }
+function pageHead(title, sub, extra) { return '<div style="display:flex;align-items:flex-end;justify-content:space-between"><div><h1 class="page-title">' + title + '</h1><div class="page-sub">' + sub + '</div></div>' + (extra || '') + '</div>'; }
 
-      window.setHwFilter = function (f) {
-        state.hwFilter = f;
-        haptic('select');
-        render();
-      };
+function hwCard(h) {
+  var i = state.homework.indexOf(h);
+  var files = h.materials.filter(function (m) { return /^https?:\/\//i.test(m.link); }).map(function (m) {
+    return '<a href="' + esc(m.link) + '" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:#fff;margin-right:10px">📎 ' + esc(m.name || 'Файл') + '</a>';
+  }).join('');
+  return '<div role="button" tabindex="0" class="item-card glass-card snow-surface pressable" onclick="toggleHw(' + i + ')" style="width:100%;box-sizing:border-box;opacity:' + (h.done ? '.55' : '1') + '">' +
+    '<div class="item-left">' + iconHTML(h.subject) + '<div style="min-width:0">' +
+    '<div class="item-title' + (h.done ? ' done-text' : '') + '">' + esc(h.subject) + ' <span style="font-size:11px;font-weight:500;color:var(--text-dim)">• ' + h.due + '</span></div>' +
+    '<div class="item-sub" style="white-space:normal;line-height:1.35">' + esc(h.text) + '</div>' +
+    (files ? '<div style="font-size:12px;margin-top:4px">' + files + '</div>' : '') +
+    '</div></div><div class="hw-check ' + (h.done ? 'done' : '') + '">' + (h.done ? CHECK_SVG : '') + '</div></div>';
+}
 
-      function renderDiary() {
-        var avg = overallAvg();
-        var pending = pendingHwCount();
-        var upcoming = state.schedule['ПН'].slice(4, 7);
-        var nextHw = state.homework.filter(function (h) { return !h.done; }).slice(0, 2);
+function lessonCard(l, day, idx, numbered) {
+  return '<button class="item-card glass-card snow-surface pressable" onclick="openLessonSheet(\'' + day + '\',' + idx + ')" style="opacity:' + (l.skipped ? '.55' : '1') + '"><div class="item-left">' +
+    (numbered ? '<span class="tabular" style="width:16px;font-size:13px;color:var(--text-muted);text-align:center">' + (idx + 1) + '</span>' : '') +
+    iconHTML(l.subject) + '<div style="min-width:0"><div class="item-title' + (l.skipped ? ' done-text' : '') + '">' + esc(l.subject) + '</div>' +
+    '<div class="item-sub tabular">' + esc(l.start) + '–' + esc(l.end) + ' • Каб. ' + esc(l.room) + (l.skipped ? ' • ' + esc(l.skip_reason || 'пропуск') : '') + '</div></div></div>' +
+    '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0">' + lessonMarks(l) + CHEVRON_SVG + '</div></button>';
+}
 
-        var modeIdx = state.dayMode === 'lesson' ? 0 : state.dayMode === 'break' ? 1 : 2;
-        var modeSwitcher =
-          '<div class="segmented">' +
-            '<div class="segmented-thumb" style="width:calc((100% - 6px) / 3);transform:translateX(' + (modeIdx * 100) + '%)"></div>' +
-            '<button class="segmented-btn ' + (modeIdx === 0 ? 'active' : '') + '" onclick="setDayMode(\'lesson\')">Урок</button>' +
-            '<button class="segmented-btn ' + (modeIdx === 1 ? 'active' : '') + '" onclick="setDayMode(\'break\')">Перемена</button>' +
-            '<button class="segmented-btn ' + (modeIdx === 2 ? 'active' : '') + '" onclick="setDayMode(\'evening\')">Вечер</button>' +
-          '</div>';
+function renderDiary() {
+  var avg = overallAvg(), pending = pendingHwCount(), info = state.info, next = nextSchoolDay(), nextList = state.schedule[next] || [];
+  var modeIdx = ['lesson', 'break', 'evening'].indexOf(state.dayMode);
+  var switcher = '<div class="segmented"><div class="segmented-thumb" style="width:calc((100% - 6px) / 3);transform:translateX(' + (modeIdx * 100) + '%)"></div>' +
+    [['lesson', 'Урок'], ['break', 'Перемена'], ['evening', 'Вечер']].map(function (m, i) { return '<button class="segmented-btn ' + (i === modeIdx ? 'active' : '') + '" onclick="setDayMode(\'' + m[0] + '\')">' + m[1] + '</button>'; }).join('') + '</div>';
+  var lesson = info.now || info.next, body;
+  if (state.dayMode !== 'evening' && lesson) {
+    var label = info.now ? 'Идёт урок • ' + info.now.subject : (info.mode === 'break' ? 'Перемена' : 'До начала уроков');
+    body = '<div class="status-row"><div class="status-pill"><span class="live-dot" style="background:' + (info.now ? '#FF453A' : '#30D158') + '"></span>' + esc(label) + '</div>' +
+      '<button class="avg-pill tabular pressable" onclick="switchTab(\'grades\')">★ ' + avg + '</button></div>' +
+      '<div class="hero-timer-row"><div id="hero-timer" class="hero-timer tabular">' + formatTimer(state.timerSeconds) + '</div><span class="hero-timer-sub">' + (info.now ? 'до звонка' : 'до урока') + '</span></div>' +
+      renderProgressTrack() +
+      (info.next ? '<div style="font-size:13px;color:var(--text-dim)">Далее: <strong style="color:#fff;font-weight:500">' + esc(info.next.subject) + '</strong> • ' + esc(info.next.room) + ' (' + esc(info.next.start) + ')</div>' : '');
+  } else {
+    body = '<div class="status-row"><div class="status-pill">' + (info.mode === 'evening' ? '🌙 Уроков больше нет' : 'Вечер') + '</div><button class="avg-pill tabular pressable" onclick="switchTab(\'grades\')">★ ' + avg + '</button></div>' +
+      '<div style="font-size:22px;font-weight:700;margin-bottom:6px">' + (next ? 'Дальше: ' + DAY_NAMES[next] : 'Каникулы') + '</div>' +
+      '<div style="font-size:13px;color:var(--text-dim);margin-bottom:10px">' + (next ? 'Уроков: ' + nextList.length + ' · первый в ' + esc(nextList[0].start) + ' · ' : '') + 'заданий: ' + pending + '</div>' + renderProgressTrack();
+  }
+  SLIDES = [
+    ['Средний балл: ' + avg, 'По всем предметам', "switchTab('grades')"],
+    ['Заданий не сделано: ' + pending, 'Открыть список', "switchTab('homework')"],
+    ['Поделиться итогом', 'Карточка с твоими результатами', 'openShareSheet()']
+  ];
+  var slides = SLIDES.map(function (s) {
+    return '<div class="walt-slide glass-card snow-surface pressable" onclick="' + s[2] + '"><div style="min-width:0"><div style="font-size:14px;font-weight:600">' + s[0] + '</div><div style="font-size:12px;color:var(--text-dim);margin-top:3px">' + s[1] + '</div></div></div>';
+  }).join('');
+  var dots = SLIDES.map(function (_, i) { return '<button class="walt-dot ' + (i === state.sliderIndex ? 'active' : '') + '" data-dot="' + i + '" onclick="goToSlide(' + i + ')" aria-label="Слайд ' + (i + 1) + '"></button>'; }).join('');
+  var shownDay = todayLessons().length && info.mode !== 'evening' ? todayName() : next;
+  var upcoming = (state.schedule[shownDay] || []).map(function (l, i) { return { l: l, i: i }; });
+  if (shownDay === todayName() && info.mode !== 'evening') upcoming = upcoming.filter(function (x) { return minutes(x.l.end) * 60 > new Date().getHours() * 3600 + new Date().getMinutes() * 60; });
+  var hw = state.homework.filter(function (h) { return !h.done; }).slice(0, 2);
+  var bring = nextList.map(function (l) { return l.subject; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+  function section(title, tab, link, content) { return '<section class="list-stack"><div class="section-head"><span class="section-title">' + title + '</span><button class="section-link" onclick="switchTab(\'' + tab + '\')">' + link + '</button></div>' + content + '</section>'; }
+  return '<div class="tab-pane"><section class="glass-hero snow-surface">' + switcher + body + '</section>' +
+    '<section><div id="walt-track" class="walt-track">' + slides + '</div><div class="walt-dots">' + dots + '</div></section>' +
+    section('Ближайшие уроки', 'schedule', 'Все', upcoming.slice(0, 3).map(function (x) { return lessonCard(x.l, shownDay, x.i); }).join('') || emptyCard('Уроков нет')) +
+    (next ? '<section class="glass-card tomorrow-card" style="padding:15px;font-size:13px;line-height:1.6"><div style="font-size:15px;font-weight:600">Что взять: ' + DAY_NAMES[next] + '</div><div>Учебники и тетради: ' + esc(bring.join(', ')) + '</div></section>' : '') +
+    section('Домашние задания', 'homework', 'К списку', hw.map(hwCard).join('') || emptyCard('Нет невыполненных заданий')) + '</div>';
+}
 
-        var heroBody = '';
-        if (state.dayMode === 'evening') {
-          var tomorrowCount = state.schedule['ВТ'].length;
-          heroBody =
-            '<div class="status-row">' +
-              '<div class="status-pill" style="background:rgba(191,90,242,0.2);border-color:rgba(191,90,242,0.34);color:#e2b8ff">🌙 Собрать портфель</div>' +
-              '<div class="avg-pill" style="background:rgba(255,255,255,0.1);border-color:rgba(255,255,255,0.18);color:#fff">' + tomorrowCount + ' ур.</div>' +
-            '</div>' +
-            '<div style="font-size:22px;font-weight:700;letter-spacing:-0.02em;margin-bottom:10px">Завтра, вторник</div>' +
-            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px">' +
-              '<div style="padding:10px 12px;border-radius:16px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.12)">' +
-                '<div style="font-size:11px;color:var(--text-dim)">Осталось ДЗ</div>' +
-                '<div class="tabular" style="font-size:18px;font-weight:700;margin-top:2px">' + pending + ' шт.</div>' +
-              '</div>' +
-              '<div style="padding:10px 12px;border-radius:16px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.12)">' +
-                '<div style="font-size:11px;color:var(--text-dim)">Первый урок</div>' +
-                '<div style="font-size:13.5px;font-weight:600;color:#70b8ff;margin-top:5px">08:00 • Информатика</div>' +
-              '</div>' +
-            '</div>' +
-            renderProgressTrack();
-        } else {
-          var isBreak = state.dayMode === 'break';
-          var isUrgent = !isBreak && state.timerSeconds < 300;
-          var label = isBreak ? 'Перемена • Отдых' : (isUrgent ? 'Скоро звонок • Алгебра' : 'Идёт урок • Алгебра');
-          var dotColor = isBreak ? '#30D158' : (isUrgent ? '#FF9F0A' : '#FF453A');
-          heroBody =
-            '<div class="status-row">' +
-              '<div class="status-pill"><span class="live-dot" style="background:' + dotColor + ';box-shadow:0 0 10px ' + dotColor + '"></span>' + label + '</div>' +
-              '<button class="avg-pill tabular pressable" onclick="switchTab(\'grades\')">★ ' + avg + '</button>' +
-            '</div>' +
-            '<div class="hero-timer-row">' +
-              '<div id="hero-timer" class="hero-timer tabular">' + formatTimer(isBreak ? Math.min(state.timerSeconds, 599) : state.timerSeconds) + '</div>' +
-              '<span class="hero-timer-sub">' + (isBreak ? 'до следующего урока' : 'до звонка') + '</span>' +
-            '</div>' +
-            renderProgressTrack() +
-            '<div style="font-size:13px;color:var(--text-dim)">Далее: <strong style="color:#fff;font-weight:500">Русский язык</strong> • В114 (12:25)</div>';
-        }
+function renderSchedule() {
+  var list = state.schedule[state.selectedDay] || [];
+  var first = null;
+  DAYS.forEach(function (d, i) {
+    var l = (state.schedule[d] || [])[0];
+    if (!first && l && l.date) { first = new Date(l.date + 'T12:00'); first.setDate(first.getDate() - i); }
+  });
+  var dates = DAYS.map(function (d, i) { if (!first) return ''; var x = new Date(first); x.setDate(x.getDate() + i); return isoDate(x); });
+  var strip = DAYS.map(function (d, i) {
+    return '<button class="day-chip glass-card pressable ' + (d === state.selectedDay ? 'active' : '') + '" onclick="selectDay(\'' + d + '\')"><span class="tabular" style="font-size:18px;font-weight:700">' + (dates[i] ? dates[i].slice(8) : '–') + '</span><span style="font-size:11px;opacity:.6">' + d + '</span></button>';
+  }).join('');
+  return '<div class="tab-pane">' + pageHead('Расписание', first ? 'Неделя • ' + shortDate(dates[0]) + ' — ' + shortDate(dates[5]) : 'Нет данных') +
+    '<div class="day-strip">' + strip + '</div><div class="list-stack">' + (list.map(function (l, i) { return lessonCard(l, state.selectedDay, i, true); }).join('') || emptyCard('Уроков в этот день нет')) + '</div></div>';
+}
 
-        var slidesHTML = SLIDES.map(function (s) {
-          return '<div class="walt-slide glass-card snow-surface pressable" style="background:' + s.bg + ';border-color:' + s.border + '" onclick="' + s.action + '">' +
-            '<div style="min-width:0">' +
-              '<div style="font-size:14px;font-weight:600">' + s.title + '</div>' +
-              '<div style="font-size:12px;color:var(--text-dim);margin-top:3px">' + s.sub + '</div>' +
-            '</div>' +
-            '<div style="font-size:24px;flex-shrink:0">' + s.emoji + '</div>' +
-          '</div>';
-        }).join('');
+function renderHomework() {
+  var f = state.hwFilter || 'all', filters = [['tomorrow', 'На завтра'], ['all', 'Все'], ['done', 'Сделано']];
+  var shown = state.homework.filter(function (h) { return f === 'done' ? h.done : f === 'tomorrow' ? !h.done && isTomorrow(h) : true; });
+  var row = '<div class="segmented" style="margin:12px 0"><div class="segmented-thumb" style="width:calc((100% - 6px) / 3);transform:translateX(' + (['tomorrow', 'all', 'done'].indexOf(f) * 100) + '%)"></div>' +
+    filters.map(function (x) { return '<button class="segmented-btn ' + (f === x[0] ? 'active' : '') + '" onclick="setHwFilter(\'' + x[0] + '\')">' + x[1] + '</button>'; }).join('') + '</div>';
+  return '<div class="tab-pane">' + pageHead('Задания', 'Осталось выполнить: <strong class="tabular">' + pendingHwCount() + '</strong>') + row +
+    '<div class="list-stack">' + (shown.map(hwCard).join('') || emptyCard('Здесь пусто')) + '</div></div>';
+}
 
-        var dotsHTML = SLIDES.map(function (_, i) {
-          return '<button class="walt-dot ' + (i === state.sliderIndex ? 'active' : '') + '" data-dot="' + i + '" onclick="goToSlide(' + i + ')" aria-label="Слайд ' + (i + 1) + '"></button>';
-        }).join('');
+function renderGrades() {
+  var cards = state.grades.map(function (g, i) {
+    var badges = g.marks.map(function (m) { return markHTML(m.v, m.w > 1 ? 'outline:1px solid rgba(255,255,255,.45);outline-offset:1px;' : ''); }).join('') +
+      g.other.map(function (m) { return '<span class="mark-badge">' + esc(m.v) + '</span>'; }).join('');
+    return '<button class="glass-card snow-surface pressable" style="padding:15px;text-align:left;width:100%" onclick="openCalcSheet(' + i + ')"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">' +
+      '<div style="display:flex;align-items:center;gap:10px">' + iconHTML(g.subject) + '<span style="font-size:15px;font-weight:600">' + esc(g.subject) + '</span></div>' +
+      '<span class="tabular" style="font-size:15px;font-weight:700">' + (g.marks.length ? calcAvg(g.marks).toFixed(2) : '—') + '</span></div><div style="display:flex;flex-wrap:wrap;gap:7px">' + badges + '</div></button>';
+  }).join('');
+  return '<div class="tab-pane">' + pageHead('Оценки', 'Нажми на предмет для калькулятора', '<div class="avg-pill tabular">★ ' + overallAvg() + '</div>') +
+    '<div class="list-stack">' + (cards || emptyCard('Оценок пока нет')) + '</div></div>';
+}
 
-        var lessonsHTML = upcoming.map(function (l) {
-          return '<button class="item-card glass-card snow-surface pressable" onclick="openLessonSheet(\'' + l.id + '\')">' +
-            '<div class="item-left">' + iconHTML(l.name) +
-              '<div style="min-width:0">' +
-                '<div class="item-title">' + l.name + '</div>' +
-                '<div class="item-sub tabular">' + l.time + ' • Каб. ' + l.room + '</div>' +
-              '</div>' +
-            '</div>' +
-            '<div style="display:flex;align-items:center;gap:6px">' +
-              (l.marks.length ? l.marks.map(function (m) { return markHTML(m); }).join('') : '<span class="mark-badge" style="color:var(--text-muted)">—</span>') +
-              CHEVRON_SVG +
-            '</div>' +
-          '</button>';
-        }).join('');
+function userName() { return tgUser().first_name || 'Ученик'; }
+function renderProfile() {
+  function row(title, sub, action) { return '<button class="pressable" style="width:100%;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;text-align:left" onclick="' + action + '"><div><div style="font-size:14.5px;font-weight:500">' + title + '</div><div style="font-size:12px;color:var(--text-dim)">' + sub + '</div></div>' + CHEVRON_SVG + '</button>'; }
+  return '<div class="tab-pane"><div class="glass-hero snow-surface" style="text-align:center;padding:24px 18px"><div class="glass-circle-btn avatar" style="width:72px;height:72px;font-size:24px;margin:0 auto 12px">' + esc(userName().slice(0, 2).toUpperCase()) + '</div>' +
+    '<div style="font-size:22px;font-weight:700">' + esc(userName()) + '</div><div style="font-size:13px;color:var(--text-dim);margin-top:4px">Средний балл ' + overallAvg() + '</div></div>' +
+    '<div class="glass-card snow-surface" style="overflow:hidden">' + row('Погода и атмосфера', (WEATHER_META[state.particlesMode] || {}).label, 'openWeatherSheet()') +
+    row('Обновить данные', 'Загрузить заново с сервера', 'retryLoad()') + row('Поделиться итогом', 'Карточка с результатами', 'openShareSheet()') + '</div></div>';
+}
 
-        var hwHTML = nextHw.length ? nextHw.map(function (h) {
-          return '<button class="item-card glass-card snow-surface pressable" onclick="toggleHw(\'' + h.id + '\')">' +
-            '<div class="item-left">' + iconHTML(h.subject) +
-              '<div style="min-width:0">' +
-                '<div class="item-title">' + h.subject + ' <span style="font-size:11px;font-weight:500;color:var(--text-dim)">• ' + h.due + '</span></div>' +
-                '<div class="item-sub">' + h.text + '</div>' +
-              '</div>' +
-            '</div>' +
-            '<div class="hw-check"></div>' +
-          '</button>';
-        }).join('') : '<div class="glass-card snow-surface" style="padding:18px;text-align:center;color:var(--text-dim);font-size:13px">Всё выполнено! Можно отдыхать ✨</div>';
+function renderStatus() {
+  if (state.status === 'loading') {
+    return '<div class="tab-pane" aria-busy="true"><div class="glass-hero skeleton" style="height:230px"></div><div class="glass-card skeleton" style="height:66px"></div><div class="glass-card skeleton" style="height:66px"></div><div class="page-sub" style="text-align:center">Загружаем дневник… сервер может просыпаться до минуты</div></div>';
+  }
+  return '<div class="tab-pane"><div class="glass-hero snow-surface" style="text-align:center;padding:28px 18px"><div style="font-size:34px">⚠️</div><div style="font-size:17px;font-weight:700;margin:8px 0 16px">' + esc(state.error) + '</div>' +
+    '<button class="primary-btn" onclick="retryLoad()" style="margin-bottom:8px">Повторить</button><button class="secondary-btn" onclick="showDemo()">Показать демо</button></div></div>';
+}
 
-        return '<div class="tab-pane">' +
-          '<section class="glass-hero snow-surface">' + modeSwitcher + heroBody + '</section>' +
-          '<section>' +
-            '<div id="walt-track" class="walt-track">' + slidesHTML + '</div>' +
-            '<div class="walt-dots">' + dotsHTML + '</div>' +
-          '</section>' +
-          '<section class="list-stack">' +
-            '<div class="section-head"><span class="section-title">Ближайшие уроки</span><button class="section-link" onclick="switchTab(\'schedule\')">Все</button></div>' +
-            lessonsHTML +
-          '</section>' +
-          tomorrowHTML() +
-          '<section class="list-stack">' +
-            '<div class="section-head"><span class="section-title">Домашние задания</span><button class="section-link" onclick="switchTab(\'homework\')">К списку</button></div>' +
-            hwHTML +
-          '</section>' +
-        '</div>';
-      }
-
-      function renderSchedule() {
-        var days = ['ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ'];
-        var dates = { 'ПН': '28', 'ВТ': '29', 'СР': '30', 'ЧТ': '31', 'ПТ': '01', 'СБ': '02' };
-        var list = state.schedule[state.selectedDay] || [];
-
-        var strip = days.map(function (d) {
-          var active = d === state.selectedDay;
-          return '<button class="day-chip glass-card pressable ' + (active ? 'active' : '') + '" onclick="selectDay(\'' + d + '\')">' +
-            '<span class="tabular" style="font-size:18px;font-weight:700">' + dates[d] + '</span>' +
-            '<span style="font-size:11px;opacity:' + (active ? '0.7' : '0.5') + '">' + d + '</span>' +
-          '</button>';
-        }).join('');
-
-        var body = list.length ? list.map(function (l, idx) {
-          return '<button class="item-card glass-card snow-surface pressable" onclick="openLessonSheet(\'' + l.id + '\')">' +
-            '<div class="item-left">' +
-              '<span class="tabular" style="width:16px;font-size:13px;color:var(--text-muted);text-align:center">' + (idx + 1) + '</span>' +
-              iconHTML(l.name) +
-              '<div style="min-width:0">' +
-                '<div class="item-title">' + l.name + (l.live ? ' <span class="live-dot" style="display:inline-block;margin-left:5px;vertical-align:middle"></span>' : '') + '</div>' +
-                '<div class="item-sub tabular">' + l.time + ' • Каб. ' + l.room + '</div>' +
-              '</div>' +
-            '</div>' +
-            '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0">' +
-              '<span style="font-size:10.5px;font-weight:600;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.12)">ДЗ</span>' +
-              CHEVRON_SVG +
-            '</div>' +
-          '</button>';
-        }).join('') :
-        '<div class="glass-card snow-surface" style="padding:36px 20px;text-align:center">' +
-          '<div style="font-size:34px;margin-bottom:8px">🎄</div>' +
-          '<div style="font-size:18px;font-weight:700">Каникулы</div>' +
-          '<div style="font-size:13px;color:var(--text-dim);margin-top:4px">Уроков в этот день нет</div>' +
-        '</div>';
-
-        return '<div class="tab-pane">' +
-          '<div><h1 class="page-title">Расписание</h1><div class="page-sub">Неделя • 28 дек — 2 янв</div></div>' +
-          '<div class="day-strip">' + strip + '</div>' +
-          '<div class="list-stack">' + body + '</div>' +
-        '</div>';
-      }
-
-      function renderHomework() {
-        var pending = pendingHwCount();
-        var f = state.hwFilter || 'all';
-        var shown = state.homework.filter(function (h) {
-          if (f === 'done') return h.done;
-          if (f === 'tomorrow') return !h.done && isTomorrow(h);
-          return true;
-        });
-        var filterRow = '<div class="segmented" style="margin:12px 0">' +
-          '<div class="segmented-thumb" style="width:calc((100% - 6px) / 3);transform:translateX(' + (['tomorrow', 'all', 'done'].indexOf(f) * 100) + '%)"></div>' +
-          [['tomorrow', 'На завтра'], ['all', 'Все'], ['done', 'Сделано']].map(function (x) {
-            return '<button class="segmented-btn ' + (f === x[0] ? 'active' : '') + '" onclick="setHwFilter(\'' + x[0] + '\')">' + x[1] + '</button>';
-          }).join('') + '</div>';
-        var cards = shown.map(function (h) {
-          return '<button class="item-card glass-card snow-surface pressable" onclick="toggleHw(\'' + h.id + '\')" style="opacity:' + (h.done ? '0.55' : '1') + '">' +
-            '<div class="item-left">' + iconHTML(h.subject) +
-              '<div style="min-width:0">' +
-                '<div class="item-title ' + (h.done ? 'done-text' : '') + '">' + h.subject + ' <span style="font-size:11px;font-weight:500;color:var(--text-dim)">• ' + h.due + '</span></div>' +
-                '<div class="item-sub ' + (h.done ? 'done-text' : '') + '" style="white-space:normal;line-height:1.35">' + h.text + '</div>' +
-              '</div>' +
-            '</div>' +
-            '<div class="hw-check ' + (h.done ? 'done' : '') + '">' +
-              (h.done ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5L20 7"/></svg>' : '') +
-            '</div>' +
-          '</button>';
-        }).join('');
-
-        var emptyState = pending === 0
-          ? '<div class="glass-hero snow-surface" style="text-align:center;padding:24px 16px">' +
-              '<div style="font-size:32px;margin-bottom:6px">✨</div>' +
-              '<div style="font-size:16px;font-weight:700">Всё выполнено! Можно отдыхать</div>' +
-              '<div style="font-size:12.5px;color:var(--text-dim);margin-top:4px">Все задания отмечены как готовые</div>' +
-            '</div>'
-          : '';
-
-        return '<div class="tab-pane">' +
-          '<div style="display:flex;align-items:flex-end;justify-content:space-between">' +
-            '<div><h1 class="page-title">Задания</h1><div class="page-sub">Осталось выполнить: <strong class="tabular" style="color:#fff">' + pending + '</strong></div></div>' +
-            '<button class="glass-circle-btn" onclick="openAddHwSheet()" aria-label="Добавить задание"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 5v14M5 12h14"/></svg></button>' +
-          '</div>' +
-          filterRow +
-          (f === 'all' ? emptyState : '') +
-          '<div class="list-stack">' + (cards || '<div class="glass-card" style="padding:18px;text-align:center;color:var(--text-dim)">Здесь пока пусто</div>') + '</div>' +
-        '</div>';
-      }
-
-      function renderGrades() {
-        var avg = overallAvg();
-        var cards = state.grades.map(function (g, idx) {
-          var subAvg = calcAvg(g.marks).toFixed(2);
-          var badges = g.marks.map(function (m) {
-            return markHTML(m.v, m.w > 1 ? 'outline:1px solid rgba(255,255,255,0.45);outline-offset:1px;' : '');
-          }).join('');
-          return '<button class="glass-card snow-surface pressable" style="padding:15px;text-align:left;width:100%" onclick="openCalcSheet(' + idx + ')">' +
-            '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">' +
-              '<div style="display:flex;align-items:center;gap:10px">' + iconHTML(g.subject) + '<span style="font-size:15px;font-weight:600">' + g.subject + '</span></div>' +
-              '<div style="display:flex;align-items:center;gap:6px"><span class="tabular" style="font-size:15px;font-weight:700;color:rgba(255,255,255,0.92)">' + subAvg + '</span>' + CHEVRON_SVG + '</div>' +
-            '</div>' +
-            '<div style="display:flex;flex-wrap:wrap;gap:7px">' + badges + '</div>' +
-          '</button>';
-        }).join('');
-
-        return '<div class="tab-pane">' +
-          '<div style="display:flex;align-items:flex-end;justify-content:space-between">' +
-            '<div><h1 class="page-title">Оценки</h1><div class="page-sub">Нажми на предмет для калькулятора</div></div>' +
-            '<div class="avg-pill tabular">★ ' + avg + '</div>' +
-          '</div>' +
-          '<div class="list-stack">' + cards + '</div>' +
-        '</div>';
-      }
-
-      function renderProfile() {
-        var avg = overallAvg();
-        var wm = WEATHER_META[state.particlesMode] || WEATHER_META.snow;
-        return '<div class="tab-pane">' +
-          '<div class="glass-hero snow-surface" style="text-align:center;padding:24px 18px">' +
-            '<div class="glass-circle-btn avatar" style="width:72px;height:72px;font-size:24px;margin:0 auto 12px">УЧ<span class="avatar-dot" style="width:14px;height:14px"></span></div>' +
-            '<div style="font-size:22px;font-weight:700">Ученик</div>' +
-            '<div style="font-size:13px;color:var(--text-dim);margin-top:4px">Ученик • Средний балл ' + avg + '</div>' +
-          '</div>' +
-          '<div class="glass-card snow-surface" style="overflow:hidden">' +
-            '<button class="pressable" style="width:100%;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);text-align:left" onclick="openWeatherSheet()">' +
-              '<div><div style="font-size:14.5px;font-weight:500">Погода и атмосфера</div><div style="font-size:12px;color:var(--text-dim)">' + wm.temp + ' • ' + wm.desc + '</div></div>' +
-              CHEVRON_SVG +
-            '</button>' +
-            '<button class="pressable" style="width:100%;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);text-align:left" onclick="shakeSnowOff()">' +
-              '<div><div style="font-size:14.5px;font-weight:500">Стряхнуть снег сейчас</div><div style="font-size:12px;color:var(--text-dim)">Очистить верхние грани карточек</div></div>' +
-              CHEVRON_SVG +
-            '</button>' +
-            '<button class="pressable" style="width:100%;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;text-align:left" onclick="openShareSheet()">' +
-              '<div><div style="font-size:14.5px;font-weight:500">Поделиться итогом недели</div><div style="font-size:12px;color:var(--text-dim)">Карточка-квитанция для Telegram</div></div>' +
-              CHEVRON_SVG +
-            '</button>' +
-          '</div>' +
-        '</div>';
-      }
-
-      /* ======================================================================
+/* ======================================================================
          6. Render & Navigation
          ====================================================================== */
       var sliderTimer = null;
@@ -1689,6 +1599,10 @@ body.snow-active .snow-cap{display:block}
         syncWeatherUI();
         var area = document.getElementById('content-area');
         if (!area) return;
+  if (document.querySelector('.gfx') && state.activeTab === 'diary' && state.shownTab === 'diary') { state.pendingRender = true; updateDock(); return; }
+  state.pendingRender = false;
+  state.shownTab = state.activeTab;
+  if (state.status !== 'ready') { stopSlider(); area.innerHTML = renderStatus(); updateDock(); return; }
         if (state.activeTab === 'diary') {
           area.innerHTML = renderDiary();
           initSlider();
@@ -1699,7 +1613,9 @@ body.snow-active .snow-cap{display:block}
           else if (state.activeTab === 'grades') area.innerHTML = renderGrades();
           else if (state.activeTab === 'profile') area.innerHTML = renderProfile();
         }
-        updateDock();
+        if (state.notice) area.insertAdjacentHTML('afterbegin', '<div class="glass-card" role="status" style="padding:10px 14px;margin-bottom:12px;font-size:12.5px">' + esc(state.notice) + '</div>');
+        
+updateDock();
       }
 
       window.switchTab = function (tab, fromDrag) {
@@ -1710,21 +1626,23 @@ body.snow-active .snow-cap{display:block}
         if (!fromDrag) window.scrollTo({ top: 0, behavior: 'smooth' });
       };
 
-      window.setDayMode = function (mode) { haptic('select'); state.dayMode = mode; render(); };
+      window.setDayMode = function (mode) { haptic('select'); state.pickedMode = mode; syncClock(); render(); };
       window.selectDay = function (d) { haptic('select'); state.selectedDay = d; render(); };
       window.goToSlide = function (idx) {
         var t = document.getElementById('walt-track');
         if (t) { haptic('select'); t.scrollTo({ left: idx * (t.clientWidth + 12), behavior: 'smooth' }); }
       };
-      window.toggleHw = function (id) {
-        var item = state.homework.find(function (h) { return h.id === id; });
-        if (!item) return;
-        item.done = !item.done;
-        haptic(item.done ? 'success' : 'light');
-        render();
-      };
+      window.toggleHw = function (i) {
+  var item = state.homework[i];
+  if (!item) return;
+  item.done = !item.done;
+  state.done[item.id] = item.done;
+  writeStore('done', state.done);
+  haptic(item.done ? 'success' : 'light');
+  render();
+};
 
-      /* ======================================================================
+/* ======================================================================
          7. Apple Weather-Style Smooth Pop-up Modals (with Drag-to-Dismiss)
          ====================================================================== */
       function showSheet(name, html) {
@@ -1802,29 +1720,15 @@ body.snow-active .snow-cap{display:block}
           '</button>';
         }).join('');
 
-        var hourly = [
-          { t: 'Сейчас', v: m.temp, e: state.particlesMode === 'rain' ? '🌧' : state.particlesMode === 'off' ? '☁️' : '❄️' },
-          { t: '12:00', v: '−6°', e: '❄️' },
-          { t: '13:00', v: '−6°', e: '☁️' },
-          { t: '14:00', v: '−7°', e: '☁️' },
-          { t: '15:00', v: '−8°', e: '🌙' }
-        ].map(function (h) {
-          return '<div class="hourly-item"><span class="hourly-time tabular">' + h.t + '</span><span style="font-size:18px">' + h.e + '</span><span class="hourly-temp tabular">' + h.v + '</span></div>';
-        }).join('');
-
         return '<div class="sheet-topbar">' +
             '<div class="sheet-title">Атмосфера</div>' +
             closeBtnHTML() +
           '</div>' +
-          '<div style="text-align:center;margin:4px 0 18px">' +
-            '<div class="tabular" style="font-size:56px;font-weight:300;letter-spacing:-0.04em;line-height:1">' + m.temp + '</div>' +
-            '<div style="font-size:14px;color:var(--text-dim);margin-top:6px">' + m.desc + ' • Ощущается как ' + m.feels + '</div>' +
-          '</div>' +
-          '<div class="segmented" style="margin-bottom:14px">' +
+          '<div style="text-align:center;margin:4px 0 18px;color:var(--text-dim)">' + m.desc + '</div>' +
+    '<div class="segmented" style="margin-bottom:14px">' +
             '<div class="segmented-thumb" style="width:calc((100% - 6px) / 4);transform:translateX(' + (activeIdx * 100) + '%)"></div>' +
             modeBtns +
           '</div>' +
-          '<div class="hourly-strip" style="margin-bottom:14px">' + hourly + '</div>' +
           '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' +
             '<button class="secondary-btn" onclick="shakeSnowOff();closeSheet()">Стряхнуть снег</button>' +
             '<button class="primary-btn" onclick="closeSheet()">Готово</button>' +
@@ -1846,60 +1750,36 @@ body.snow-active .snow-cap{display:block}
         if (state.activeTab === 'profile') render();
       };
 
-      window.openLessonSheet = function (id) {
-        var found = null;
-        Object.keys(state.schedule).forEach(function (k) {
-          state.schedule[k].forEach(function (l) { if (l.id === id) found = l; });
-        });
-        if (!found) return;
-        showSheet('lesson',
-          '<div class="sheet-topbar">' +
-            '<div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1">' +
-              iconHTML(found.name) +
-              '<div style="min-width:0"><div style="font-size:19px;font-weight:700">' + found.name + '</div>' +
-              '<div class="tabular" style="font-size:12.5px;color:var(--text-dim)">' + found.time + ' • Каб. ' + found.room + '</div></div>' +
-            '</div>' +
-            closeBtnHTML() +
-          '</div>' +
-          '<div class="glass-card" style="padding:14px;margin-bottom:10px">' +
-            '<div style="font-size:11px;color:var(--text-dim);margin-bottom:4px">Тема урока</div>' +
-            '<div style="font-size:14.5px">' + found.topic + '</div>' +
-          '</div>' +
-          '<div class="glass-card" style="padding:14px;margin-bottom:16px">' +
-            '<div style="font-size:11px;color:var(--text-dim);margin-bottom:4px">Домашнее задание</div>' +
-            '<div style="font-size:14.5px">' + found.hw + '</div>' +
-          '</div>' +
-          '<button class="primary-btn" onclick="closeSheet()">Понятно</button>'
-        );
-      };
+      window.openLessonSheet = function (day, idx) {
+  var l = (state.schedule[day] || [])[idx];
+  if (!l) return;
+  function block(title, text) { return text ? '<div class="glass-card" style="padding:14px;margin-bottom:10px"><div style="font-size:11px;color:var(--text-dim);margin-bottom:4px">' + title + '</div><div style="font-size:14.5px">' + esc(text) + '</div></div>' : ''; }
+  showSheet('lesson', '<div class="sheet-topbar"><div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1">' + iconHTML(l.subject) +
+    '<div style="min-width:0"><div style="font-size:19px;font-weight:700">' + esc(l.subject) + '</div><div class="tabular" style="font-size:12.5px;color:var(--text-dim)">' + esc(l.start) + '–' + esc(l.end) + ' • Каб. ' + esc(l.room) + '</div></div></div>' + closeBtnHTML() + '</div>' +
+    block('Учитель', l.teacher) + block('Тема урока', l.theme) + block('Домашнее задание', lessonHw(l)) + (l.skipped ? block('Пропуск', l.skip_reason || 'без причины') : '') +
+    '<button class="primary-btn" onclick="closeSheet()">Понятно</button>');
+};
 
-      window.openAddHwSheet = function () {
-        showSheet('addHw',
-          '<div class="sheet-topbar">' +
-            '<div class="sheet-title">Новое задание</div>' +
-            closeBtnHTML() +
-          '</div>' +
-          '<div style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px">' +
-            '<input id="hw-in-subj" class="form-input" placeholder="Предмет (например, Алгебра)" value="Алгебра" />' +
-            '<input id="hw-in-due" class="form-input" placeholder="Срок (например, до 30 дек)" value="до 30 дек" />' +
-            '<textarea id="hw-in-text" class="form-input" rows="3" placeholder="Текст задания..."></textarea>' +
-          '</div>' +
-          '<button class="primary-btn" onclick="saveNewHw()">Добавить</button>'
-        );
-      };
+window.openAddHwSheet = function () {
+  showSheet('addHw', '<div class="sheet-topbar"><div class="sheet-title">Новое задание</div>' + closeBtnHTML() + '</div><div style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px">' +
+    '<input id="hw-in-subj" class="form-input" placeholder="Предмет" /><input id="hw-in-due" class="form-input" type="date" value="' + addDays(1) + '" /><textarea id="hw-in-text" class="form-input" rows="3" placeholder="Текст задания..."></textarea></div>' +
+    '<button class="primary-btn" onclick="saveNewHw()">Добавить</button>');
+};
 
-      window.saveNewHw = function () {
-        var subj = (document.getElementById('hw-in-subj').value || 'Предмет').trim();
-        var due = (document.getElementById('hw-in-due').value || 'до завтра').trim();
-        var text = (document.getElementById('hw-in-text').value || '').trim();
-        if (!text) return;
-        state.homework.unshift({ id: 'hw' + Date.now(), subject: subj, due: due, text: text, done: false });
-        haptic('success');
-        closeSheet();
-        render();
-      };
+window.saveNewHw = function () {
+  var text = document.getElementById('hw-in-text').value.trim();
+  if (!text) return;
+  var h = { id: 'local-' + Date.now(), subject: document.getElementById('hw-in-subj').value.trim() || 'Предмет', text: text, date: document.getElementById('hw-in-due').value, materials: [], done: false };
+  h.due = h.date ? 'до ' + shortDate(h.date) : 'без срока';
+  state.local.push(h);
+  state.homework.unshift(h);
+  writeStore('local', state.local);
+  haptic('success');
+  closeSheet();
+  render();
+};
 
-      function spawnConfetti(x, y) {
+function spawnConfetti(x, y) {
         var colors = ['#30D158', '#0A84FF', '#FFD60A', '#FFFFFF', '#64D2FF'];
         for (var i = 0; i < 16; i++) {
           var el = document.createElement('div');
@@ -1974,7 +1854,9 @@ body.snow-active .snow-cap{display:block}
         showSheet('calc', renderCalcSheetBody());
       };
       window.setGoal = function (t) {
-        state.grades[state.calcSubjectIdx].goal = t;
+        var gr = state.grades[state.calcSubjectIdx];
+  gr.goal = state.goals[gr.subject] = t;
+  writeStore('goals', state.goals);
         haptic('select');
         document.getElementById('sheet-body').innerHTML = renderCalcSheetBody();
       };
@@ -1996,27 +1878,14 @@ body.snow-active .snow-cap{display:block}
       };
 
       window.openShareSheet = function () {
-        var avg = overallAvg();
-        showSheet('share',
-          '<div class="sheet-topbar">' +
-            '<div class="sheet-title">Итог недели</div>' +
-            closeBtnHTML() +
-          '</div>' +
-          '<div class="glass-hero" style="margin-bottom:16px;padding:18px">' +
-            '<div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-dim);margin-bottom:12px">' +
-              '<span>МОЙ ДНЕВНИК</span><span>28 ДЕКАБРЯ</span>' +
-            '</div>' +
-            '<div class="tabular" style="font-size:44px;font-weight:700;line-height:1">' + avg + '</div>' +
-            '<div style="font-size:13px;color:#75eb95;margin-top:6px">+0.12 балла за неделю • Стрик 5 дней 🔥</div>' +
-            '<div style="border-top:1px dashed rgba(255,255,255,0.2);margin-top:14px;padding-top:12px;font-size:12.5px;color:var(--text-dim);display:flex;justify-content:space-between">' +
-              '<span>Выполнено ДЗ</span><strong style="color:#fff">14 / 15</strong>' +
-            '</div>' +
-          '</div>' +
-          '<button class="primary-btn" onclick="closeSheet()">Отлично</button>'
-        );
-      };
+  var done = state.homework.length - pendingHwCount();
+  showSheet('share', '<div class="sheet-topbar"><div class="sheet-title">Мой итог</div>' + closeBtnHTML() + '</div><div class="glass-hero" style="margin-bottom:16px;padding:18px">' +
+    '<div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-dim);margin-bottom:12px"><span>МОЙ ДНЕВНИК</span><span>' + shortDate(addDays(0)) + '</span></div>' +
+    '<div class="tabular" style="font-size:44px;font-weight:700;line-height:1">' + overallAvg() + '</div><div style="font-size:12.5px;color:var(--text-dim);margin-top:12px">Выполнено ДЗ: <strong style="color:#fff">' + done + ' / ' + state.homework.length + '</strong></div></div>' +
+    '<button class="primary-btn" onclick="closeSheet()">Отлично</button>');
+};
 
-      /* ======================================================================
+/* ======================================================================
          8. Bottom Dock Continuous Scrubbing
          ====================================================================== */
       var isDockDragging = false;
@@ -2091,14 +1960,10 @@ body.snow-active .snow-cap{display:block}
           pulling = false;
           if (ptr.classList.contains('show')) {
             haptic('light');
-            if (typeof window.syncDiary === 'function') {
-              window.syncDiary(true);
-            } else {
-              setTimeout(function () {
-                ptr.classList.remove('show');
-                ptr.style.transform = 'translate(-50%, -70px)';
-              }, 900);
-            }
+            refresh().then(function () {
+        ptr.classList.remove('show');
+        ptr.style.transform = 'translate(-50%, -70px)';
+      });;
           }
         }, { passive: true });
       }
@@ -2344,39 +2209,33 @@ body.snow-active .snow-cap{display:block}
       /* ======================================================================
          11. Boot & Live Timer
          ====================================================================== */
-      /* Сохранение заданий и целей на этом устройстве */
-      function saveData() {
-        try { localStorage.setItem('dnevnik', JSON.stringify({ hw: state.homework, goals: state.grades.map(function (g) { return g.goal || null; }) })); } catch (e) {}
-      }
-      function loadData() {
-        try {
-          var d = JSON.parse(localStorage.getItem('dnevnik'));
-          if (!d) return;
-          if (d.hw) state.homework = d.hw;
-          (d.goals || []).forEach(function (v, i) { if (v && state.grades[i]) state.grades[i].goal = v; });
-        } catch (e) {}
-      }
-
       function boot() {
-        loadData();
-        document.addEventListener('click', function () { setTimeout(saveData, 0); }, true);
-        window.addEventListener('pagehide', saveData);
-        render();
-        initDockScrubbing();
-        initPullToRefresh();
-        initSheetDrag();
+  state.done = readStore('done', {});
+  state.goals = readStore('goals', {});
+  state.local = readStore('local', []);
+  state.selectedDay = todayName() || 'ПН';
+  var name = document.querySelector('.user-name'), avatar = document.querySelector('.app-header .avatar');
+  if (name) name.textContent = userName();
+  if (avatar && avatar.firstChild) avatar.firstChild.textContent = userName().slice(0, 2).toUpperCase();
+  syncClock();
+  render();
+  initDockScrubbing();
+  initPullToRefresh();
+  initSheetDrag();
+  refresh();
 
-        setInterval(function () {
-          if (state.timerSeconds > 0) state.timerSeconds--;
-          else { state.timerSeconds = 40 * 60; document.querySelectorAll('.snow-cap').forEach(function (c) { var r = c.getBoundingClientRect(); for (var x = r.left + 20; x < r.right - 20; x += 14) dropFlake(x, r.top + 12); }); }
-          var t = document.getElementById('hero-timer');
-          if (t && state.dayMode !== 'evening') {
-            t.textContent = formatTimer(state.dayMode === 'break' ? Math.min(state.timerSeconds, 599) : state.timerSeconds);
-          }
-          updateAmbient();
-        }, 1000);
-
-        try {
+  setInterval(function () {
+    var before = state.info;
+    syncClock();
+    var t = document.getElementById('hero-timer');
+    if (t) t.textContent = formatTimer(state.timerSeconds);
+    updateAmbient();
+    var changed = before.mode !== state.info.mode || before.now !== state.info.now;
+    if (changed) state.pendingRender = true;
+    if (state.pendingRender && !document.querySelector('.gfx')) render();
+  }, 1000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && !state.demo) refresh(); });
+  try {
           if (canvas && canvas.getContext) {
             ctx = canvas.getContext('2d');
             resizeCanvas();
@@ -2385,21 +2244,6 @@ body.snow-active .snow-cap{display:block}
           }
         } catch (e) {}
       }
-
-      window.addEventListener('diary:updated', function (e) {
-        var d = e.detail;
-        if (!d || typeof d !== 'object') return;
-        if (d.schedule) state.schedule = d.schedule;
-        if (d.grades) state.grades = d.grades;
-        if (d.homework) {
-          var doneMap = {};
-          state.homework.forEach(function (h) { doneMap[h.id] = h.done; });
-          state.homework = d.homework.map(function (h) {
-            return Object.assign({}, h, { done: doneMap[h.id] !== undefined ? doneMap[h.id] : !!h.done });
-          });
-        }
-        render();
-      });
 
       if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', boot);
@@ -2439,6 +2283,8 @@ body.snow-active .snow-cap{display:block}
 .gfx.g3 .pill,.gfx.g4 .pill{margin-top:14px}
 .gfx .subj{position:absolute;left:0;right:0;bottom:24px;color:#fff;text-align:center;font-size:21px;font-weight:800;text-shadow:0 2px 12px #000;animation:gfx-subj 2.9s .2s ease both;pointer-events:none}
 @keyframes gfx-subj{0%{opacity:0;transform:translateY(14px)}18%,82%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-10px)}}
+.skeleton{animation:sk 1.2s ease-in-out infinite alternate}
+@keyframes sk{to{opacity:.45}}
 .gfx canvas{position:absolute;inset:0;width:100%;height:100%}
 .gfx .text{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#fff;text-align:center;padding:12px;transition:opacity .28s ease,transform .45s cubic-bezier(.5,0,.75,0)}
 .gfx.out .text{opacity:0;transform:scale(.6)}
@@ -2451,8 +2297,6 @@ body.snow-active .snow-cap{display:block}
 .gfx .line{position:absolute;left:32%;right:32%;bottom:12px;height:3px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden}
 .gfx .line:after{content:"";position:absolute;inset:0;background:#fff;transform-origin:left;animation:gfx-line var(--dur) linear both}
 .gfx-ping{animation:gfx-ping .6s cubic-bezier(.2,1.4,.4,1)}
-.gfx-demo{display:flex;gap:8px;margin-top:12px}
-.gfx-demo button{flex:1;padding:10px;border-radius:999px;border:1px solid #777;background:transparent;color:#fff;font-size:15px;font-weight:700;cursor:pointer}
 @keyframes gfx-num{0%{opacity:0;transform:scale(1.35)}35%{opacity:1}100%{opacity:1;transform:none}}
 @keyframes gfx-drop{0%{opacity:0;transform:scale(1.15)}35%{opacity:1}100%{opacity:1;transform:none}}
 @keyframes gfx-float{50%{transform:translateY(-5px)}}
@@ -2653,7 +2497,7 @@ body.snow-active .snow-cap{display:block}
       x.save(); x.translate(cx, H * .43); x.scale(zoom * Math.min(1, H / 250), zoom * Math.min(1, H / 250)); x.rotate((1 - fade) * .25);
       x.strokeStyle = '#fff'; x.fillStyle = '#fff'; x.lineCap = 'round'; x.lineJoin = 'round';
       function pen(w, a) { x.lineWidth = w; x.globalAlpha = a * fade; }
-      if (subject === 'Алгебра') {
+      if (/алгебр|геометр|матем/i.test(subject)) {
         pen(1, .25);
         for (i = -5; i <= 5; i++) { line([[i * 26, -76], [i * 26, 76]], part(t, .1 + (i + 5) * .03, .8 + (i + 5) * .03)); if (Math.abs(i) < 3) line([[-135, i * 30], [135, i * 30]], part(t, .2, 1)); }
         pen(2.5, 1); k = part(t, .3, .9);
@@ -2664,7 +2508,7 @@ body.snow-active .snow-cap{display:block}
         pen(1.8, .7); pts = []; for (i = -60; i <= 60; i++) pts.push([i * 2.2, 30 - Math.sin(i / 9) * 26]); line(pts, part(t, 1, 2));
         if (t > 1.2) { j = Math.sin(t * 2.6) * 34; pen(1.5, 1); dot(j * 2.2, 58 - j * j * .078, 5, fade); ring(j * 2.2, 58 - j * j * .078, 10 + Math.sin(t * 9) * 2, 1); }
         pen(2, .9); line([[-118, -28], [-70, -28], [-70, -70], [-118, -28]], part(t, 1, 1.8)); ring(92, -46, 24, part(t, 1.2, 2)); line([[92, -46], [92 + Math.cos(t * 2) * 24, -46 + Math.sin(t * 2) * 24]], part(t, 1.6, 2));
-      } else if (subject === 'Физика') {
+      } else if (/физик/i.test(subject)) {
         pen(2.5, .95);
         for (i = 0; i < 3; i++) {
           var rot = i * 1.0472;
@@ -2682,7 +2526,7 @@ body.snow-active .snow-cap{display:block}
           line([[px - 14, -62], [px + 14, -62]], part(t, .6, 1)); line([[px, -62], [px + Math.sin(sw) * 70, -62 + Math.cos(sw) * 70]], part(t, 1, 1.5));
           if (t > 1.5) dot(px + Math.sin(sw) * 70, -62 + Math.cos(sw) * 70, 8, fade);
         });
-      } else if (subject === 'История') {
+      } else if (/истор/i.test(subject)) {
         pen(2.5, 1);
         for (i = 0; i < 3; i++) line([[-92 - i * 9, 48 + i * 9], [92 + i * 9, 48 + i * 9]], part(t, .1 + i * .1, .7 + i * .1));
         for (i = 0; i < 5; i++) {
@@ -2834,127 +2678,6 @@ body.snow-active .snow-cap{display:block}
     next();
   };
 
-
-})();
-</script>
-<script>
-/* ==========================================================================
-   Интеграция с FastAPI-парсером «Моя школа» (без изменения дизайна и CSS)
-   ========================================================================== */
-(function () {
-  'use strict';
-
-  var API_BASE = ''; // Если фронт и бэк на разных доменах, укажи https://твой-домен.ru
-  var CACHE_KEY = 'dnevnik_api_cache_v1';
-  var LAST_MARKS_KEY = 'dnevnik_last_marks_v1';
-
-  function getInitData() {
-    try {
-      return (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData) || '';
-    } catch (e) {
-      return '';
-    }
-  }
-
-  function showAuthExpiredSheet() {
-    var overlay = document.getElementById('sheet-overlay');
-    var body = document.getElementById('sheet-body');
-    if (!overlay || !body) return;
-    body.innerHTML =
-      '<div class="sheet-topbar">' +
-        '<div class="sheet-title">Сессия истекла</div>' +
-        '<button class="glass-circle-btn" onclick="closeSheet()" aria-label="Закрыть">' +
-          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M18 6L6 18M6 6l12 12"/></svg>' +
-        '</button>' +
-      '</div>' +
-      '<div class="glass-card" style="padding:16px;margin-bottom:16px;font-size:14px;line-height:1.5;color:var(--text-dim)">' +
-        'Нужно заново подтвердить вход в ГИС «Моя школа», чтобы парсер мог обновлять расписание и оценки.' +
-      '</div>' +
-      '<button class="primary-btn" onclick="window.location.href=\'' + API_BASE + '/auth/login\'">Войти через Госуслуги</button>';
-    document.body.classList.add('modal-open');
-    overlay.classList.add('open');
-  }
-
-  function checkNewGradesAndAnimate(grades) {
-    if (!Array.isArray(grades) || typeof window.showGrade !== 'function') return;
-    var prev = {};
-    try { prev = JSON.parse(localStorage.getItem(LAST_MARKS_KEY) || '{}'); } catch (e) {}
-    var hasPrev = Object.keys(prev).length > 0;
-    var nextSnapshot = {};
-
-    grades.forEach(function (g) {
-      var list = Array.isArray(g.marks) ? g.marks : [];
-      nextSnapshot[g.subject] = list.length;
-
-      if (hasPrev && list.length > (prev[g.subject] || 0)) {
-        var addedCount = list.length - (prev[g.subject] || 0);
-        var newMarks = list.slice(-addedCount);
-        newMarks.forEach(function (m) {
-          var val = typeof m === 'object' ? m.v : m;
-          window.showGrade(val, g.subject);
-        });
-      }
-    });
-
-    try { localStorage.setItem(LAST_MARKS_KEY, JSON.stringify(nextSnapshot)); } catch (e) {}
-  }
-
-  function applyServerData(data) {
-    if (!data || typeof data !== 'object') return;
-    try { localStorage.setItem(CACHE_KEY, JSON.stringify(data)); } catch (e) {}
-    if (data.grades) {
-      checkNewGradesAndAnimate(data.grades);
-    }
-    window.__DIARY_DATA__ = data;
-    window.dispatchEvent(new CustomEvent('diary:updated', { detail: data }));
-  }
-
-  window.syncDiary = async function (showPill) {
-    var ptr = document.getElementById('ptr-pill');
-    var ptrText = document.getElementById('ptr-text');
-    if (showPill && ptr) {
-      if (ptrText) ptrText.textContent = 'Синхронизация с Моей школой…';
-      ptr.classList.add('show');
-      ptr.style.transform = 'translate(-50%, 14px)';
-    }
-
-    try {
-      var res = await fetch(API_BASE + '/api/diary', {
-        method: 'GET',
-        headers: {
-          'Accept': 'application/json',
-          'X-Telegram-Init-Data': getInitData()
-        }
-      });
-
-      if (res.status === 401) {
-        showAuthExpiredSheet();
-        return;
-      }
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-
-      var json = await res.json();
-      applyServerData(json);
-
-      if (ptrText) ptrText.textContent = 'Обновлено';
-    } catch (err) {
-      console.warn('[Diary API] Оффлайн или сервер недоступен, остаёмся на локальных данных:', err);
-      if (ptrText) ptrText.textContent = 'Локальные данные';
-    } finally {
-      if (showPill && ptr) {
-        setTimeout(function () {
-          ptr.classList.remove('show');
-          ptr.style.transform = 'translate(-50%, -70px)';
-        }, 700);
-      }
-    }
-  };
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function () { window.syncDiary(false); });
-  } else {
-    window.syncDiary(false);
-  }
 })();
 </script>
 </body>
