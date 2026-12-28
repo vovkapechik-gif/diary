@@ -1,0 +1,2961 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Дневник • Моя школа</title>
+  <style>
+    /* ==========================================================================
+       1. Design Tokens & Reset (Apple iOS 26 + Apple Weather + Walt, Pure OLED)
+       ========================================================================== */
+    :root {
+      --bg: #000000;
+      --surface: rgba(255, 255, 255, 0.068);
+      --surface-strong: rgba(255, 255, 255, 0.12);
+      --border: rgba(255, 255, 255, 0.14);
+      --border-strong: rgba(255, 255, 255, 0.22);
+      --text: #FFFFFF;
+      --text-dim: rgba(255, 255, 255, 0.58);
+      --text-muted: rgba(255, 255, 255, 0.36);
+
+      --ios-blue: #0A84FF;
+      --ios-green: #30D158;
+      --ios-orange: #FF9F0A;
+      --ios-red: #FF453A;
+      --ios-purple: #BF5AF2;
+      --ios-cyan: #64D2FF;
+
+      --ambient-1: rgba(10, 132, 255, 0.34);
+      --ambient-2: rgba(100, 210, 255, 0.16);
+
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --spring-modal: cubic-bezier(0.32, 0.72, 0, 1);
+      --spring-press: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      scrollbar-width: none !important;
+      -ms-overflow-style: none !important;
+    }
+
+    *::-webkit-scrollbar {
+      display: none !important;
+      width: 0 !important;
+      height: 0 !important;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100%;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overscroll-behavior-y: contain;
+      overflow-x: hidden;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    button {
+      font-family: inherit;
+      color: inherit;
+      background: none;
+      border: none;
+      padding: 0;
+      margin: 0;
+      cursor: pointer;
+    }
+
+    /* ==========================================================================
+       2. Layered Atmospheric Backgrounds
+       ========================================================================== */
+    .winter-haze {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0;
+      background:
+        radial-gradient(ellipse 100% 55% at 50% -5%, rgba(22, 29, 46, 0.96) 0%, rgba(16, 22, 36, 0.62) 45%, rgba(0, 0, 0, 0) 80%),
+        linear-gradient(180deg, rgba(22, 29, 46, 0.88) 0%, rgba(10, 14, 24, 0.36) 38%, rgba(0, 0, 0, 0) 70%);
+      transition: opacity 0.65s ease;
+    }
+    body.snow-active .winter-haze,
+    body.rain-active .winter-haze {
+      opacity: 1;
+    }
+
+    .ambient-mesh {
+      position: fixed;
+      top: -90px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 120vw;
+      max-width: 560px;
+      height: 420px;
+      z-index: 1;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 28% 35%, var(--ambient-1) 0%, transparent 62%),
+        radial-gradient(circle at 75% 22%, var(--ambient-2) 0%, transparent 56%);
+      filter: blur(52px);
+      animation: meshBreathe 7s ease-in-out infinite;
+      transition: background 0.8s var(--spring-press);
+    }
+
+    @keyframes meshBreathe {
+      0%, 100% { transform: translateX(-50%) scale(1); opacity: 0.78; }
+      50% { transform: translateX(-50%) scale(1.07); opacity: 1; }
+    }
+
+    #snow-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 2;
+      pointer-events: none;
+      display: block;
+    }
+
+    /* ==========================================================================
+       3. App Shell (Scales down & dims smoothly when modal is open)
+       ========================================================================== */
+    .app-shell {
+      position: relative;
+      z-index: 10;
+      max-width: 430px;
+      margin: 0 auto;
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      transform-origin: center top;
+      transition:
+        transform 0.45s var(--spring-modal),
+        border-radius 0.45s var(--spring-modal),
+        filter 0.45s var(--spring-modal),
+        opacity 0.45s var(--spring-modal);
+      will-change: transform, filter;
+    }
+
+    body.modal-open .app-shell {
+      transform: scale(0.945) translateY(8px);
+      border-radius: 28px;
+      filter: blur(2px) brightness(0.72);
+      overflow: hidden;
+    }
+
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 25;
+      padding: calc(12px + var(--safe-top)) 16px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: linear-gradient(180deg, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0.38) 68%, transparent 100%);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+    }
+
+    .user-chip {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    /* Crisp Apple Weather 38x38px Circular Glass Buttons */
+    .glass-circle-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.10);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(24px) saturate(180%);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 4px 14px rgba(0, 0, 0, 0.3);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      color: #FFFFFF;
+      transition: transform 0.2s var(--spring-press), background-color 0.2s ease, border-color 0.2s ease;
+    }
+    .glass-circle-btn:active {
+      transform: scale(0.92);
+      background: rgba(255, 255, 255, 0.18);
+    }
+    .glass-circle-btn svg {
+      width: 18px;
+      height: 18px;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      display: block;
+    }
+
+    .avatar {
+      position: relative;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: -0.02em;
+    }
+    .avatar-dot {
+      position: absolute;
+      right: -1px;
+      bottom: -1px;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--ios-green);
+      border: 2px solid #000;
+    }
+
+    .user-title-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: nowrap;
+    }
+    .user-name {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      white-space: nowrap;
+    }
+    .user-sub {
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-top: 1px;
+    }
+
+    .weather-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 500;
+      background: rgba(255, 255, 255, 0.10);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+      color: rgba(255, 255, 255, 0.94);
+      white-space: nowrap;
+      transition: transform 0.2s var(--spring-press), background-color 0.2s ease;
+    }
+    .weather-pill:active {
+      transform: scale(0.92);
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* Pull-to-refresh pill */
+    #ptr-pill {
+      position: fixed;
+      top: calc(10px + var(--safe-top));
+      left: 50%;
+      transform: translate(-50%, -70px);
+      z-index: 35;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(24, 24, 28, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.25s var(--spring-press), opacity 0.25s ease;
+    }
+    #ptr-pill.show { opacity: 1; }
+    .spinner {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      border-top-color: var(--ios-blue);
+      animation: spin 0.75s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ==========================================================================
+       4. Main Content & Liquid Glass Cards
+       ========================================================================== */
+    .main-content {
+      flex: 1;
+      padding: 6px 16px calc(114px + var(--safe-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .tab-pane {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      animation: paneIn 0.3s var(--spring-press);
+    }
+    @keyframes paneIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .glass-card {
+      background: var(--surface);
+      backdrop-filter: blur(28px) saturate(180%);
+      -webkit-backdrop-filter: blur(28px) saturate(180%);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 10px 30px rgba(0, 0, 0, 0.42);
+    }
+
+    .glass-hero {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.045) 100%);
+      backdrop-filter: blur(30px) saturate(190%);
+      -webkit-backdrop-filter: blur(30px) saturate(190%);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 28px;
+      padding: 18px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 16px 40px rgba(0, 0, 0, 0.55);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .pressable {
+      transition: transform 0.2s var(--spring-press), opacity 0.2s ease, background-color 0.2s ease;
+    }
+    .pressable:active { transform: scale(0.965); }
+
+    /* Apple Weather Segmented Pill Control with Sliding Frosted Thumb */
+    .segmented {
+      position: relative;
+      display: flex;
+      padding: 3px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.36);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+      margin-bottom: 14px;
+    }
+    .segmented-thumb {
+      position: absolute;
+      top: 3px;
+      bottom: 3px;
+      left: 3px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.22);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), 0 2px 8px rgba(0, 0, 0, 0.28);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      transition: transform 0.34s var(--spring-modal);
+      pointer-events: none;
+      z-index: 0;
+    }
+    .segmented-btn {
+      position: relative;
+      z-index: 1;
+      flex: 1;
+      height: 30px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-dim);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: color 0.22s ease;
+    }
+    .segmented-btn.active {
+      color: #FFFFFF;
+    }
+
+    .status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      background: rgba(255, 255, 255, 0.10);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    }
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ios-red);
+      box-shadow: 0 0 10px rgba(255, 69, 58, 0.8);
+      animation: pulse 1.5s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.32); opacity: 0.55; }
+    }
+
+    .avg-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      background: rgba(48, 209, 88, 0.16);
+      border: 1px solid rgba(48, 209, 88, 0.34);
+      color: #75eb95;
+    }
+
+    .hero-timer-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .hero-timer {
+      font-size: 46px;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -0.03em;
+    }
+    .hero-timer-sub {
+      font-size: 13px;
+      color: var(--text-dim);
+      font-weight: 500;
+    }
+
+    /* School Day Progress Track */
+    .day-track {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      margin-bottom: 12px;
+    }
+    .seg-lesson {
+      height: 5px;
+      flex: 4;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+    }
+    .seg-break {
+      height: 3px;
+      flex: 1;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+    }
+    .seg-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.88);
+      transition: width 0.5s ease;
+    }
+    .seg-fill.active-lesson { background: var(--ios-blue); box-shadow: 0 0 8px rgba(10, 132, 255, 0.7); }
+    .seg-fill.urgent-lesson { background: var(--ios-orange); box-shadow: 0 0 8px rgba(255, 159, 10, 0.7); }
+    .seg-break.active-break { background: var(--ios-green); box-shadow: 0 0 8px rgba(48, 209, 88, 0.8); }
+
+    /* Walt-style Horizontal Slider Carousel */
+    .walt-track {
+      display: flex;
+      gap: 12px;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scroll-behavior: smooth;
+      -webkit-overflow-scrolling: touch;
+      padding: 2px 0;
+    }
+    .walt-slide {
+      flex: 0 0 100%;
+      scroll-snap-align: center;
+      scroll-snap-stop: always;
+      padding: 15px 16px;
+      border-radius: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .walt-dots {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 5px;
+      margin-top: 8px;
+    }
+    .walt-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.25);
+      transition: width 0.3s var(--spring-press), background-color 0.25s ease;
+    }
+    .walt-dot.active {
+      width: 20px;
+      background: #FFFFFF;
+    }
+
+    /* Section Headers */
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 4px;
+    }
+    .section-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-dim);
+    }
+    .section-link {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ios-blue);
+    }
+
+    .page-title {
+      font-size: 30px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      margin: 2px 0 0;
+      line-height: 1.1;
+    }
+    .page-sub {
+      font-size: 13px;
+      color: var(--text-dim);
+      margin-top: 4px;
+    }
+
+    /* List Cards */
+    .list-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .item-card {
+      padding: 13px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      text-align: left;
+      width: 100%;
+    }
+    .item-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      flex: 1;
+    }
+    .subj-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      border: 1px solid transparent;
+    }
+    .item-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: #FFFFFF;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .item-sub {
+      font-size: 12.5px;
+      color: var(--text-dim);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .chevron {
+      width: 16px;
+      height: 16px;
+      color: var(--text-muted);
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Mark Badges */
+    .mark-badge {
+      width: 29px;
+      height: 29px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 600;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.08);
+      flex-shrink: 0;
+    }
+    .mark-5 { background: rgba(48, 209, 88, 0.16); border-color: rgba(48, 209, 88, 0.35); color: #75eb95; }
+    .mark-4 { background: rgba(10, 132, 255, 0.15); border-color: rgba(10, 132, 255, 0.34); color: #70b8ff; }
+    .mark-3 { background: rgba(255, 159, 10, 0.16); border-color: rgba(255, 159, 10, 0.38); color: #ffc15e; }
+    .mark-2 { background: rgba(255, 69, 58, 0.18); border-color: rgba(255, 69, 58, 0.42); color: #ff857d; }
+
+    /* Schedule Day Strip */
+    .day-strip {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 2px 0;
+    }
+    .day-chip {
+      flex: 0 0 56px;
+      height: 68px;
+      border-radius: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      transition: all 0.2s ease;
+    }
+    .day-chip.active {
+      background: #FFFFFF;
+      color: #000000;
+      box-shadow: 0 8px 20px rgba(255, 255, 255, 0.18);
+    }
+
+    /* Homework Checkboxes */
+    .hw-check {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 1.8px solid rgba(255, 255, 255, 0.34);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.22s ease;
+    }
+    .hw-check.done {
+      background: #FFFFFF;
+      border-color: #FFFFFF;
+      color: #000000;
+    }
+    .done-text {
+      text-decoration: line-through;
+      opacity: 0.45;
+    }
+
+    /* ==========================================================================
+       5. Floating Liquid Glass Bottom Dock with Continuous Scrubbing
+       ========================================================================== */
+    .dock-wrap {
+      position: fixed;
+      bottom: calc(14px + var(--safe-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      width: calc(100% - 24px);
+      max-width: 406px;
+      z-index: 40;
+      transition: transform 0.45s var(--spring-modal), opacity 0.35s ease;
+    }
+    body.modal-open .dock-wrap {
+      transform: translateX(-50%) translateY(18px) scale(0.95);
+      opacity: 0.35;
+      pointer-events: none;
+    }
+    .bottom-dock {
+      position: relative;
+      display: flex;
+      align-items: center;
+      padding: 6px;
+      border-radius: 28px;
+      background: rgba(24, 24, 28, 0.78);
+      backdrop-filter: blur(32px) saturate(200%);
+      -webkit-backdrop-filter: blur(32px) saturate(200%);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 14px 40px rgba(0, 0, 0, 0.8);
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .dock-pill {
+      position: absolute;
+      top: 6px;
+      bottom: 6px;
+      left: 6px;
+      width: calc((100% - 12px) / 5);
+      border-radius: 22px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 4px 16px rgba(0, 0, 0, 0.35);
+      pointer-events: none;
+      z-index: 0;
+      transition: transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.2s ease, border-color 0.2s ease;
+      will-change: transform;
+    }
+    .dock-pill.dragging {
+      transition: none;
+      background: rgba(255, 255, 255, 0.22);
+      border-color: rgba(255, 255, 255, 0.4);
+    }
+    .dock-btn {
+      position: relative;
+      z-index: 1;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 8px 2px;
+      color: rgba(255, 255, 255, 0.54);
+      font-size: 10px;
+      font-weight: 500;
+      transition: color 0.2s ease;
+    }
+    .dock-btn.active { color: #FFFFFF; }
+    .dock-badge {
+      position: absolute;
+      top: 4px;
+      right: 16px;
+      min-width: 15px;
+      height: 15px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background: var(--ios-blue);
+      color: #FFFFFF;
+      font-size: 9px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* ==========================================================================
+       6. Smooth Apple Weather-Style Pop-up Modals & Sheets
+       ========================================================================== */
+    .sheet-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      pointer-events: none;
+    }
+    .sheet-overlay.open { pointer-events: auto; }
+    .sheet-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.52);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      opacity: 0;
+      transition: opacity 0.36s ease;
+    }
+    .sheet-overlay.open .sheet-backdrop { opacity: 1; }
+    .sheet-panel {
+      position: absolute;
+      left: 50%;
+      bottom: 0;
+      transform: translate(-50%, 104%) scale(0.96);
+      width: 100%;
+      max-width: 430px;
+      max-height: 88vh;
+      overflow-y: auto;
+      padding: 10px 18px calc(28px + var(--safe-bottom));
+      border-radius: 32px 32px 0 0;
+      background: linear-gradient(180deg, rgba(32, 36, 48, 0.86) 0%, rgba(18, 20, 26, 0.94) 100%);
+      backdrop-filter: blur(36px) saturate(200%);
+      -webkit-backdrop-filter: blur(36px) saturate(200%);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-bottom: none;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 -16px 50px rgba(0, 0, 0, 0.65);
+      transition: transform 0.44s var(--spring-modal), opacity 0.3s ease;
+      opacity: 0.6;
+      will-change: transform;
+    }
+    .sheet-overlay.open .sheet-panel {
+      transform: translate(-50%, 0) scale(1);
+      opacity: 1;
+    }
+    .sheet-handle-wrap {
+      padding: 4px 0 10px;
+      cursor: grab;
+      touch-action: none;
+    }
+    .sheet-handle {
+      width: 38px;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.28);
+      margin: 0 auto;
+    }
+    .sheet-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .sheet-title {
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      flex: 1;
+    }
+
+    /* Weather Popup Hourly Strip */
+    .hourly-strip {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      text-align: center;
+      padding: 12px 10px;
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .hourly-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+    }
+    .hourly-time { color: var(--text-dim); font-size: 11px; font-weight: 500; }
+    .hourly-temp { font-weight: 600; font-size: 13.5px; }
+
+    .form-input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #FFFFFF;
+      font-size: 14px;
+      font-family: inherit;
+      outline: none;
+    }
+    .form-input:focus { border-color: var(--ios-blue); }
+
+    .primary-btn {
+      width: 100%;
+      height: 46px;
+      border-radius: 999px;
+      background: var(--ios-blue);
+      color: #FFFFFF;
+      font-size: 15px;
+      font-weight: 600;
+      box-shadow: 0 8px 22px rgba(10, 132, 255, 0.35);
+      transition: transform 0.2s var(--spring-press);
+    }
+    .primary-btn:active { transform: scale(0.96); }
+    .secondary-btn {
+      width: 100%;
+      height: 46px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.10);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #FFFFFF;
+      font-size: 14px;
+      font-weight: 600;
+      transition: transform 0.2s var(--spring-press);
+    }
+    .secondary-btn:active { transform: scale(0.96); }
+
+    .confetti-piece {
+      position: fixed;
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      pointer-events: none;
+      z-index: 90;
+      animation: confettiFly 0.9s var(--spring-press) forwards;
+    }
+    @keyframes confettiFly {
+      0% { transform: translate(0, 0) rotate(0deg) scale(1); opacity: 1; }
+      100% { transform: translate(var(--tx), var(--ty)) rotate(var(--rot)) scale(0.35); opacity: 0; }
+    }
+
+    @media (min-width: 500px) {
+      .app-shell {
+        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 30px 90px rgba(0, 0, 0, 0.9);
+      }
+    }
+  </style>
+<style>/* Чёрно-белая палитра: удалите эту строку, чтобы вернуть цвета */html{filter:grayscale(1)}</style>
+<style>
+.mark-5{background:#fff;border:1px solid #fff;color:#000}
+.mark-4{background:transparent;border:1.5px solid #fff;color:#fff}
+.mark-3{background:transparent;border:1.5px dashed #bbb;color:#ddd}
+.mark-2{background:transparent;border:3px double #999;color:#bbb}
+</style>
+<style>
+.day-track .seg-lesson{position:relative;overflow:visible;cursor:pointer}
+.day-track .seg-lesson::after{content:"";position:absolute;left:-3px;right:-3px;top:-16px;bottom:-16px}
+.day-track .seg-lesson.picked{outline:2px solid #fff;outline-offset:2px}
+.lesson-info{margin:12px 0;padding:10px 12px;border:1px solid rgba(255,255,255,.2);border-radius:12px;font-size:13px;line-height:1.6}
+</style>
+<style>
+.glass-hero,.walt-slide,.bottom-dock{overflow:visible!important}
+.glass-hero,.walt-slide{position:relative}
+.snow-cap{position:absolute;left:-1px;top:-12px;height:22px;pointer-events:none;z-index:3;display:none}
+body.snow-active .snow-cap{display:block}
+.walt-track{padding-top:11px!important;margin-top:-11px!important}
+</style>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+/* Контраст. Удалите этот блок, чтобы вернуть прежний вид */
+.glass-hero{background:linear-gradient(180deg,#303030,#181818)!important;border:1px solid #777!important}
+.item-card{background:#101010!important;border-color:#2c2c2c!important}
+.walt-slide{background:#262626!important;border-color:#666!important}
+.section-title{color:#fff!important;font-size:17px!important;font-weight:700!important}
+.segmented .segmented-thumb{background:#fff!important}
+.segmented .segmented-btn.active{color:#000!important}
+.dock-pill{background:#fff!important}
+.bottom-dock .active,.bottom-dock .active *{color:#000!important}
+.tomorrow-card{background:#f2f2f2!important;color:#111!important;border-color:#fff!important}
+.tomorrow-card *{color:#111!important}
+</style>
+</head>
+<body class="snow-active">
+  <!-- Background layers -->
+  <div class="winter-haze" aria-hidden="true"></div>
+  <div id="ambient-mesh" class="ambient-mesh" aria-hidden="true"></div>
+  <canvas id="snow-canvas" aria-hidden="true"></canvas>
+
+  <!-- Pull-to-refresh indicator -->
+  <div id="ptr-pill">
+    <div class="spinner"></div>
+    <span id="ptr-text">Синхронизация с Моей школой…</span>
+  </div>
+
+  <!-- Main App Shell -->
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="user-chip">
+        <button class="glass-circle-btn avatar" onclick="switchTab('profile')" aria-label="Профиль">
+          УЧ
+          <span class="avatar-dot"></span>
+        </button>
+        <div style="min-width:0">
+          <div class="user-title-row">
+            <span class="user-name">Ученик</span>
+            <button id="weather-pill" class="weather-pill" onclick="openWeatherSheet()" aria-label="Погода и условия">
+              <span id="weather-temp" class="tabular">−7°</span>
+              <span style="opacity:0.4">•</span>
+              <span id="weather-label">Снег</span>
+            </button>
+          </div>
+          <div class="user-sub">ГИС «Моя школа»</div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button class="glass-circle-btn" onclick="openAddHwSheet()" title="Добавить задание" aria-label="Добавить задание">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+            <path d="M12 5v14M5 12h14"/>
+          </svg>
+        </button>
+        <button class="glass-circle-btn" onclick="shakeSnowOff()" title="Стряхнуть снег" aria-label="Стряхнуть снег">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+            <path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main id="content-area" class="main-content"></main>
+  </div>
+
+  <!-- Floating Liquid Glass Bottom Dock -->
+  <div class="dock-wrap">
+    <nav id="bottom-dock" class="bottom-dock" aria-label="Навигация">
+      <div id="dock-pill" class="dock-pill"></div>
+
+      <button class="dock-btn active" data-tab="diary" onclick="switchTab('diary')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+        </svg>
+        <span>Дневник</span>
+      </button>
+
+      <button class="dock-btn" data-tab="schedule" onclick="switchTab('schedule')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="18" rx="3"/>
+          <line x1="16" y1="2" x2="16" y2="6"/>
+          <line x1="8" y1="2" x2="8" y2="6"/>
+          <line x1="3" y1="10" x2="21" y2="10"/>
+        </svg>
+        <span>Расписание</span>
+      </button>
+
+      <button class="dock-btn" data-tab="homework" onclick="switchTab('homework')">
+        <span id="dock-hw-badge" class="dock-badge" style="display:none">0</span>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 11l3 3L22 4"/>
+          <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+        </svg>
+        <span>Задания</span>
+      </button>
+
+      <button class="dock-btn" data-tab="grades" onclick="switchTab('grades')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+        </svg>
+        <span>Оценки</span>
+      </button>
+
+      <button class="dock-btn" data-tab="profile" onclick="switchTab('profile')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+          <circle cx="12" cy="7" r="4"/>
+        </svg>
+        <span>Профиль</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Apple Weather-Style Pop-up Sheet -->
+  <div id="sheet-overlay" class="sheet-overlay">
+    <div class="sheet-backdrop" onclick="closeSheet()"></div>
+    <div id="sheet-panel" class="sheet-panel">
+      <div id="sheet-handle-wrap" class="sheet-handle-wrap">
+        <div class="sheet-handle"></div>
+      </div>
+      <div id="sheet-body"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ======================================================================
+         1. Safe Telegram WebApp Helper
+         ====================================================================== */
+      function getTG() {
+        try {
+          return (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function haptic(type) {
+        try {
+          var tg = getTG();
+          if (!tg || !tg.HapticFeedback) return;
+          if (type === 'select') tg.HapticFeedback.selectionChanged();
+          else if (type === 'success' || type === 'warning' || type === 'error') {
+            tg.HapticFeedback.notificationOccurred(type);
+          } else {
+            tg.HapticFeedback.impactOccurred(type || 'light');
+          }
+        } catch (e) {}
+      }
+
+      try {
+        var tgApp = getTG();
+        if (tgApp) {
+          tgApp.ready();
+          tgApp.expand();
+          if (tgApp.setHeaderColor) tgApp.setHeaderColor('#000000');
+          if (tgApp.setBackgroundColor) tgApp.setBackgroundColor('#000000');
+        }
+      } catch (e) {}
+
+      /* ======================================================================
+         2. Subject Metadata & Crisp SVG Icons
+         ====================================================================== */
+      var SUBJECTS = {
+        'Алгебра': {
+          color: '#0A84FF', bg: 'rgba(10,132,255,0.16)', border: 'rgba(10,132,255,0.34)',
+          svg: '<path d="M4 17l6-6-6-6M12 19h8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>'
+        },
+        'Физика': {
+          color: '#BF5AF2', bg: 'rgba(191,90,242,0.16)', border: 'rgba(191,90,242,0.34)',
+          svg: '<circle cx="12" cy="12" r="2.2" fill="currentColor"/><ellipse cx="12" cy="12" rx="9" ry="4" stroke="currentColor" stroke-width="1.6" fill="none"/><ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(60 12 12)" stroke="currentColor" stroke-width="1.6" fill="none"/>'
+        },
+        'Англ. яз.': {
+          color: '#64D2FF', bg: 'rgba(100,210,255,0.16)', border: 'rgba(100,210,255,0.34)',
+          svg: '<circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M3 12h18M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18" stroke="currentColor" stroke-width="1.5" fill="none"/>'
+        },
+        'История': {
+          color: '#FF9F0A', bg: 'rgba(255,159,10,0.16)', border: 'rgba(255,159,10,0.34)',
+          svg: '<path d="M12 3v18M5 7h14M7 21h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'
+        },
+        'Биология': {
+          color: '#30D158', bg: 'rgba(48,209,88,0.16)', border: 'rgba(48,209,88,0.34)',
+          svg: '<path d="M11 20A7 7 0 0 1 4 13C4 7 12 3 20 4c1 8-3 16-9 16z" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M4 20l10-10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'
+        },
+        'Русский язык': {
+          color: '#FF6961', bg: 'rgba(255,105,97,0.16)', border: 'rgba(255,105,97,0.34)',
+          svg: '<path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" fill="none"/>'
+        },
+        'Физкультура': {
+          color: '#FFD60A', bg: 'rgba(255,214,10,0.15)', border: 'rgba(255,214,10,0.32)',
+          svg: '<circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M4.5 9.5h15M4.5 14.5h15M12 3v18" stroke="currentColor" stroke-width="1.4"/>'
+        },
+        'Информатика': {
+          color: '#5E5CE6', bg: 'rgba(94,92,230,0.18)', border: 'rgba(94,92,230,0.36)',
+          svg: '<polyline points="8 7 3 12 8 17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/><polyline points="16 7 21 12 16 17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>'
+        }
+      };
+
+      var CHEVRON_SVG = '<span class="chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span>';
+      var CLOSE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M18 6L6 18M6 6l12 12"/></svg>';
+
+      function iconHTML(name) {
+        var m = SUBJECTS[name] || {
+          color: '#FFFFFF', bg: 'rgba(255,255,255,0.1)', border: 'rgba(255,255,255,0.18)',
+          svg: '<circle cx="12" cy="12" r="5" stroke="currentColor" stroke-width="1.8" fill="none"/>'
+        };
+        return '<div class="subj-icon" style="background:' + m.bg + ';border-color:' + m.border + ';color:' + m.color + '">' +
+          '<svg width="17" height="17" viewBox="0 0 24 24" fill="none">' + m.svg + '</svg></div>';
+      }
+
+      function markHTML(val, extraStyle) {
+        return '<span class="mark-badge tabular mark-' + val + '" style="' + (extraStyle || '') + '">' + val + '</span>';
+      }
+
+      function closeBtnHTML() {
+        return '<button class="glass-circle-btn" onclick="closeSheet()" aria-label="Закрыть">' + CLOSE_SVG + '</button>';
+      }
+
+      /* ======================================================================
+         3. State & Realistic Data
+         ====================================================================== */
+      var TABS = ['diary', 'schedule', 'homework', 'grades', 'profile'];
+      var WEATHER_MODES = ['snow', 'rain', 'sparks', 'off'];
+      var WEATHER_META = {
+        snow: { temp: '−7°', label: 'Снег', feels: '−13°', desc: 'Лёгкий снегопад' },
+        rain: { temp: '+2°', label: 'Дождь', feels: '−1°', desc: 'Небольшой дождь' },
+        sparks: { temp: '−4°', label: 'Искры', feels: '−8°', desc: 'Новогодний режим' },
+        off: { temp: '−6°', label: 'Ясно', feels: '−10°', desc: 'Без осадков' }
+      };
+
+      var state = {
+        activeTab: 'diary',
+        dayMode: 'lesson',
+        selectedDay: 'ПН',
+        particlesMode: 'snow',
+        timerSeconds: 14 * 60 + 28,
+        lessonTotal: 40 * 60,
+        sliderIndex: 0,
+        calcSubjectIdx: 0,
+        calcWeight: 1,
+        calcVirtual: [],
+        activeSheet: null,
+
+        schedule: {
+          'ПН': [
+            { id: 'l1', time: '08:00–08:40', name: 'РоВ', room: 'В407', hw: 'Без ДЗ', topic: 'Новогодние традиции России', marks: [] },
+            { id: 'l2', time: '08:50–09:30', name: 'История', room: 'В407', hw: '§19, даты', topic: 'Внешняя политика XIX века', marks: [5] },
+            { id: 'l3', time: '09:40–10:20', name: 'Англ. яз.', room: 'В210', hw: 'Ss2 абзац', topic: 'Unit 4: Future Tech', marks: [5] },
+            { id: 'l4', time: '10:35–11:15', name: 'Биология', room: 'В127', hw: 'Стр. 112–115', topic: 'Нервная система человека', marks: [4] },
+            { id: 'l5', time: '11:30–12:10', name: 'Алгебра', room: 'В408', hw: '§27–28', topic: 'Арифметическая прогрессия', marks: [5, 4], live: true },
+            { id: 'l6', time: '12:25–13:05', name: 'Русский язык', room: 'В114', hw: 'Упр. 103', topic: 'Сложноподчинённые предложения', marks: [5] },
+            { id: 'l7', time: '13:15–13:55', name: 'Физкультура', room: 'Зал', hw: 'Форма', topic: 'Волейбол: подача', marks: [] }
+          ],
+          'ВТ': [
+            { id: 'l8', time: '08:00–08:40', name: 'Информатика', room: 'В305', hw: 'Тест Python', topic: 'Циклы и списки', marks: [] },
+            { id: 'l9', time: '08:50–09:30', name: 'Литература', room: 'В407', hw: 'Ссылка Госуслуги', topic: 'Герой нашего времени', marks: [] },
+            { id: 'l10', time: '09:40–10:20', name: 'Физика', room: 'В201', hw: '§27–28', topic: 'Закон сохранения импульса', marks: [] },
+            { id: 'l11', time: '10:35–11:15', name: 'Алгебра', room: 'В408', hw: '№ 580, 582', topic: 'Сумма n членов прогрессии', marks: [] },
+            { id: 'l12', time: '11:30–12:10', name: 'Англ. яз.', room: 'В210', hw: 'WB p. 44', topic: 'Reading & Speaking', marks: [] }
+          ],
+          'СР': [
+            { id: 'l13', time: '08:50–09:30', name: 'Алгебра', room: 'В408', hw: 'Подготовка к КР', topic: 'Контрольная работа', marks: [] },
+            { id: 'l14', time: '09:40–10:20', name: 'Русский язык', room: 'В114', hw: 'Упр. 108', topic: 'Пунктуация в СПП', marks: [] },
+            { id: 'l15', time: '10:35–11:15', name: 'История', room: 'В407', hw: '§20', topic: 'Реформы Александра II', marks: [] }
+          ],
+          'ЧТ': [], 'ПТ': [], 'СБ': []
+        },
+
+        homework: [
+          { id: 'hw1', subject: 'Англ. яз.', due: 'до 29 дек', text: 'Ss2 учить 1 абзац из стиха (на выбор)', done: false },
+          { id: 'hw2', subject: 'Информатика', due: 'до 29 дек', text: 'Теоретический материал и проверочный тест', done: false },
+          { id: 'hw3', subject: 'Физика', due: 'до 29 дек', text: '§27–28, разобрать задачи 1–3 на импульс', done: false },
+          { id: 'hw4', subject: 'Русский язык', due: 'до 30 дек', text: 'Упражнение № 103 письменно в тетради', done: true }
+        ],
+
+        grades: [
+          { subject: 'Алгебра', marks: [{ v: 5, w: 2 }, { v: 5, w: 1 }, { v: 4, w: 1 }, { v: 5, w: 1 }, { v: 4, w: 1 }, { v: 5, w: 2 }] },
+          { subject: 'Англ. яз.', marks: [{ v: 5, w: 1 }, { v: 5, w: 1 }, { v: 4, w: 1 }, { v: 5, w: 1 }, { v: 5, w: 1 }] },
+          { subject: 'Биология', marks: [{ v: 4, w: 1 }, { v: 5, w: 1 }, { v: 5, w: 1 }, { v: 4, w: 1 }] },
+          { subject: 'Физика', marks: [{ v: 5, w: 1 }, { v: 4, w: 2 }, { v: 3, w: 1 }, { v: 5, w: 1 }, { v: 4, w: 1 }] },
+          { subject: 'Русский язык', marks: [{ v: 5, w: 1 }, { v: 5, w: 1 }, { v: 4, w: 1 }, { v: 5, w: 1 }] }
+        ]
+      };
+
+      var SLIDES = [
+        {
+          title: 'Успеваемость за неделю: <span style="color:#30D158">+0.12</span>',
+          sub: 'Ты в топ-5 класса • Отличный темп',
+          bg: 'linear-gradient(110deg, rgba(48,209,88,0.18), rgba(255,255,255,0.04))',
+          border: 'rgba(48,209,88,0.32)',
+          emoji: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>',
+          action: "switchTab('grades')"
+        },
+        {
+          title: 'Стрик: <span style="color:#FFD60A">5 дней</span> без троек',
+          sub: 'Личный рекорд второй четверти',
+          bg: 'linear-gradient(110deg, rgba(255,159,10,0.2), rgba(255,255,255,0.04))',
+          border: 'rgba(255,159,10,0.32)',
+          emoji: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 3-6 1 2 2 2 2 2 1-2 1-4 1-7z"/></svg>',
+          action: "openShareSheet()"
+        },
+        {
+          title: 'Итог недели — поделиться в Telegram',
+          sub: 'Готовая карточка для друзей',
+          bg: 'linear-gradient(110deg, rgba(10,132,255,0.22), rgba(255,255,255,0.04))',
+          border: 'rgba(10,132,255,0.35)',
+          emoji: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3L3 11l7 3 3 7 8-18zM10 14l5-5"/></svg>',
+          action: "openShareSheet()"
+        },
+        {
+          title: 'Контрольная по алгебре',
+          sub: 'В среду • Арифметическая прогрессия',
+          bg: 'linear-gradient(110deg, rgba(255,69,58,0.22), rgba(255,255,255,0.04))',
+          border: 'rgba(255,69,58,0.36)',
+          emoji: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h5"/></svg>',
+          action: "switchTab('schedule')"
+        }
+      ];
+
+      /* ======================================================================
+         4. Utility Helpers
+         ====================================================================== */
+      function formatTimer(sec) {
+        var m = Math.floor(sec / 60);
+        var s = sec % 60;
+        return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+      }
+
+      function calcAvg(marks, extra) {
+        var all = marks.concat(extra || []);
+        var sum = 0, weight = 0;
+        for (var i = 0; i < all.length; i++) {
+          var w = all[i].w || 1;
+          sum += all[i].v * w;
+          weight += w;
+        }
+        return weight ? sum / weight : 0;
+      }
+
+      function overallAvg() {
+        var sum = 0, weight = 0;
+        state.grades.forEach(function (g) {
+          g.marks.forEach(function (m) {
+            var w = m.w || 1;
+            sum += m.v * w;
+            weight += w;
+          });
+        });
+        return weight ? (sum / weight).toFixed(2) : '0.00';
+      }
+
+      function pendingHwCount() {
+        return state.homework.filter(function (h) { return !h.done; }).length;
+      }
+
+      function updateAmbient() {
+        var root = document.documentElement;
+        if (state.dayMode === 'evening') {
+          root.style.setProperty('--ambient-1', 'rgba(191, 90, 242, 0.36)');
+          root.style.setProperty('--ambient-2', 'rgba(94, 92, 230, 0.2)');
+        } else if (state.dayMode === 'break') {
+          root.style.setProperty('--ambient-1', 'rgba(48, 209, 88, 0.32)');
+          root.style.setProperty('--ambient-2', 'rgba(100, 210, 255, 0.16)');
+        } else if (state.timerSeconds < 300) {
+          root.style.setProperty('--ambient-1', 'rgba(255, 159, 10, 0.36)');
+          root.style.setProperty('--ambient-2', 'rgba(255, 69, 58, 0.18)');
+        } else {
+          root.style.setProperty('--ambient-1', 'rgba(10, 132, 255, 0.34)');
+          root.style.setProperty('--ambient-2', 'rgba(100, 210, 255, 0.16)');
+        }
+      }
+
+      function lessonInfoHTML(i) {
+        var l = state.schedule['ПН'][i];
+        if (!l) return '';
+        return '<div class="lesson-info"><div style="font-weight:600">' + (i + 1) + '. ' + l.name + ' · ' + l.room + '</div>' +
+          '<div class="tabular">' + l.time + ' · ' + l.topic + '</div>' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>ДЗ: ' + l.hw + '</span><span style="display:flex;gap:4px">' +
+          l.marks.map(function (v) { return markHTML(v); }).join('') + '</span></div></div>';
+      }
+
+      window.pickLesson = function (i, el) {
+        state.pickedLesson = state.pickedLesson === i ? null : i;
+        haptic('select');
+        var card = el.closest('.day-track');
+        card.querySelectorAll('.seg-lesson').forEach(function (s, n) { s.classList.toggle('picked', n === state.pickedLesson); });
+        document.getElementById('lesson-info').innerHTML = lessonInfoHTML(state.pickedLesson);
+      };
+
+      function renderProgressTrack() {
+        var html = '<div class="day-track">';
+        var elapsed = state.lessonTotal - state.timerSeconds;
+        var pct = Math.max(8, Math.min(100, Math.round((elapsed / state.lessonTotal) * 100)));
+        var urgent = state.timerSeconds < 300;
+        for (var i = 0; i < 7; i++) {
+          var w = 0, cls = '';
+          if (state.dayMode === 'evening' || i < 4) w = 100;
+          else if (i === 4 && state.dayMode === 'lesson') { w = pct; cls = urgent ? 'urgent-lesson' : 'active-lesson'; }
+          else if (i === 4 && state.dayMode === 'break') w = 100;
+          html += '<div class="seg-lesson' + (state.pickedLesson === i ? ' picked' : '') + '" role="button" tabindex="0" aria-label="Урок ' + (i + 1) + '" onclick="pickLesson(' + i + ', this)"><div class="seg-fill ' + cls + '" style="width:' + w + '%"></div></div>';
+          if (i < 6) {
+            html += '<div class="seg-break ' + (state.dayMode === 'break' && i === 4 ? 'active-break' : '') + '"></div>';
+          }
+        }
+        html += '</div>';
+        return html + '<div id="lesson-info" aria-live="polite">' + lessonInfoHTML(state.pickedLesson) + '</div>';
+      }
+
+      function syncWeatherUI() {
+        var m = WEATHER_META[state.particlesMode] || WEATHER_META.snow;
+        document.body.classList.toggle('snow-active', state.particlesMode === 'snow');
+        document.body.classList.toggle('rain-active', state.particlesMode === 'rain');
+        var t = document.getElementById('weather-temp');
+        var l = document.getElementById('weather-label');
+        if (t) t.textContent = m.temp;
+        if (l) l.textContent = m.label;
+      }
+
+      /* ======================================================================
+         5. Tab Renderers
+         ====================================================================== */
+      function isTomorrow(h) { return /29 дек|завтра/i.test(h.due); }
+
+      function tomorrowHTML() {
+        var day = state.schedule['ВТ'];
+        var names = day.map(function (l) { return l.name; });
+        var left = state.homework.filter(function (h) { return !h.done && isTomorrow(h); }).length;
+        return '<section class="glass-card tomorrow-card" style="padding:15px;font-size:13px;line-height:1.6">' +
+          '<div style="font-size:15px;font-weight:600">Что взять завтра</div>' +
+          '<div>Учебники и тетради: ' + names.join(', ') + '</div>' +
+          (names.indexOf('Физкультура') > -1 ? '<div>Не забудь спортивную форму</div>' : '') +
+          '<div style="color:var(--text-dim)">Первый урок в ' + day[0].time.split('–')[0] + ' · заданий не сделано: ' + left + '</div></section>';
+      }
+
+      window.setHwFilter = function (f) {
+        state.hwFilter = f;
+        haptic('select');
+        render();
+      };
+
+      function renderDiary() {
+        var avg = overallAvg();
+        var pending = pendingHwCount();
+        var upcoming = state.schedule['ПН'].slice(4, 7);
+        var nextHw = state.homework.filter(function (h) { return !h.done; }).slice(0, 2);
+
+        var modeIdx = state.dayMode === 'lesson' ? 0 : state.dayMode === 'break' ? 1 : 2;
+        var modeSwitcher =
+          '<div class="segmented">' +
+            '<div class="segmented-thumb" style="width:calc((100% - 6px) / 3);transform:translateX(' + (modeIdx * 100) + '%)"></div>' +
+            '<button class="segmented-btn ' + (modeIdx === 0 ? 'active' : '') + '" onclick="setDayMode(\'lesson\')">Урок</button>' +
+            '<button class="segmented-btn ' + (modeIdx === 1 ? 'active' : '') + '" onclick="setDayMode(\'break\')">Перемена</button>' +
+            '<button class="segmented-btn ' + (modeIdx === 2 ? 'active' : '') + '" onclick="setDayMode(\'evening\')">Вечер</button>' +
+          '</div>';
+
+        var heroBody = '';
+        if (state.dayMode === 'evening') {
+          var tomorrowCount = state.schedule['ВТ'].length;
+          heroBody =
+            '<div class="status-row">' +
+              '<div class="status-pill" style="background:rgba(191,90,242,0.2);border-color:rgba(191,90,242,0.34);color:#e2b8ff">🌙 Собрать портфель</div>' +
+              '<div class="avg-pill" style="background:rgba(255,255,255,0.1);border-color:rgba(255,255,255,0.18);color:#fff">' + tomorrowCount + ' ур.</div>' +
+            '</div>' +
+            '<div style="font-size:22px;font-weight:700;letter-spacing:-0.02em;margin-bottom:10px">Завтра, вторник</div>' +
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px">' +
+              '<div style="padding:10px 12px;border-radius:16px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.12)">' +
+                '<div style="font-size:11px;color:var(--text-dim)">Осталось ДЗ</div>' +
+                '<div class="tabular" style="font-size:18px;font-weight:700;margin-top:2px">' + pending + ' шт.</div>' +
+              '</div>' +
+              '<div style="padding:10px 12px;border-radius:16px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.12)">' +
+                '<div style="font-size:11px;color:var(--text-dim)">Первый урок</div>' +
+                '<div style="font-size:13.5px;font-weight:600;color:#70b8ff;margin-top:5px">08:00 • Информатика</div>' +
+              '</div>' +
+            '</div>' +
+            renderProgressTrack();
+        } else {
+          var isBreak = state.dayMode === 'break';
+          var isUrgent = !isBreak && state.timerSeconds < 300;
+          var label = isBreak ? 'Перемена • Отдых' : (isUrgent ? 'Скоро звонок • Алгебра' : 'Идёт урок • Алгебра');
+          var dotColor = isBreak ? '#30D158' : (isUrgent ? '#FF9F0A' : '#FF453A');
+          heroBody =
+            '<div class="status-row">' +
+              '<div class="status-pill"><span class="live-dot" style="background:' + dotColor + ';box-shadow:0 0 10px ' + dotColor + '"></span>' + label + '</div>' +
+              '<button class="avg-pill tabular pressable" onclick="switchTab(\'grades\')">★ ' + avg + '</button>' +
+            '</div>' +
+            '<div class="hero-timer-row">' +
+              '<div id="hero-timer" class="hero-timer tabular">' + formatTimer(isBreak ? Math.min(state.timerSeconds, 599) : state.timerSeconds) + '</div>' +
+              '<span class="hero-timer-sub">' + (isBreak ? 'до следующего урока' : 'до звонка') + '</span>' +
+            '</div>' +
+            renderProgressTrack() +
+            '<div style="font-size:13px;color:var(--text-dim)">Далее: <strong style="color:#fff;font-weight:500">Русский язык</strong> • В114 (12:25)</div>';
+        }
+
+        var slidesHTML = SLIDES.map(function (s) {
+          return '<div class="walt-slide glass-card snow-surface pressable" style="background:' + s.bg + ';border-color:' + s.border + '" onclick="' + s.action + '">' +
+            '<div style="min-width:0">' +
+              '<div style="font-size:14px;font-weight:600">' + s.title + '</div>' +
+              '<div style="font-size:12px;color:var(--text-dim);margin-top:3px">' + s.sub + '</div>' +
+            '</div>' +
+            '<div style="font-size:24px;flex-shrink:0">' + s.emoji + '</div>' +
+          '</div>';
+        }).join('');
+
+        var dotsHTML = SLIDES.map(function (_, i) {
+          return '<button class="walt-dot ' + (i === state.sliderIndex ? 'active' : '') + '" data-dot="' + i + '" onclick="goToSlide(' + i + ')" aria-label="Слайд ' + (i + 1) + '"></button>';
+        }).join('');
+
+        var lessonsHTML = upcoming.map(function (l) {
+          return '<button class="item-card glass-card snow-surface pressable" onclick="openLessonSheet(\'' + l.id + '\')">' +
+            '<div class="item-left">' + iconHTML(l.name) +
+              '<div style="min-width:0">' +
+                '<div class="item-title">' + l.name + '</div>' +
+                '<div class="item-sub tabular">' + l.time + ' • Каб. ' + l.room + '</div>' +
+              '</div>' +
+            '</div>' +
+            '<div style="display:flex;align-items:center;gap:6px">' +
+              (l.marks.length ? l.marks.map(function (m) { return markHTML(m); }).join('') : '<span class="mark-badge" style="color:var(--text-muted)">—</span>') +
+              CHEVRON_SVG +
+            '</div>' +
+          '</button>';
+        }).join('');
+
+        var hwHTML = nextHw.length ? nextHw.map(function (h) {
+          return '<button class="item-card glass-card snow-surface pressable" onclick="toggleHw(\'' + h.id + '\')">' +
+            '<div class="item-left">' + iconHTML(h.subject) +
+              '<div style="min-width:0">' +
+                '<div class="item-title">' + h.subject + ' <span style="font-size:11px;font-weight:500;color:var(--text-dim)">• ' + h.due + '</span></div>' +
+                '<div class="item-sub">' + h.text + '</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="hw-check"></div>' +
+          '</button>';
+        }).join('') : '<div class="glass-card snow-surface" style="padding:18px;text-align:center;color:var(--text-dim);font-size:13px">Всё выполнено! Можно отдыхать ✨</div>';
+
+        return '<div class="tab-pane">' +
+          '<section class="glass-hero snow-surface">' + modeSwitcher + heroBody + '</section>' +
+          '<section>' +
+            '<div id="walt-track" class="walt-track">' + slidesHTML + '</div>' +
+            '<div class="walt-dots">' + dotsHTML + '</div>' +
+          '</section>' +
+          '<section class="list-stack">' +
+            '<div class="section-head"><span class="section-title">Ближайшие уроки</span><button class="section-link" onclick="switchTab(\'schedule\')">Все</button></div>' +
+            lessonsHTML +
+          '</section>' +
+          tomorrowHTML() +
+          '<section class="list-stack">' +
+            '<div class="section-head"><span class="section-title">Домашние задания</span><button class="section-link" onclick="switchTab(\'homework\')">К списку</button></div>' +
+            hwHTML +
+          '</section>' +
+        '</div>';
+      }
+
+      function renderSchedule() {
+        var days = ['ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ'];
+        var dates = { 'ПН': '28', 'ВТ': '29', 'СР': '30', 'ЧТ': '31', 'ПТ': '01', 'СБ': '02' };
+        var list = state.schedule[state.selectedDay] || [];
+
+        var strip = days.map(function (d) {
+          var active = d === state.selectedDay;
+          return '<button class="day-chip glass-card pressable ' + (active ? 'active' : '') + '" onclick="selectDay(\'' + d + '\')">' +
+            '<span class="tabular" style="font-size:18px;font-weight:700">' + dates[d] + '</span>' +
+            '<span style="font-size:11px;opacity:' + (active ? '0.7' : '0.5') + '">' + d + '</span>' +
+          '</button>';
+        }).join('');
+
+        var body = list.length ? list.map(function (l, idx) {
+          return '<button class="item-card glass-card snow-surface pressable" onclick="openLessonSheet(\'' + l.id + '\')">' +
+            '<div class="item-left">' +
+              '<span class="tabular" style="width:16px;font-size:13px;color:var(--text-muted);text-align:center">' + (idx + 1) + '</span>' +
+              iconHTML(l.name) +
+              '<div style="min-width:0">' +
+                '<div class="item-title">' + l.name + (l.live ? ' <span class="live-dot" style="display:inline-block;margin-left:5px;vertical-align:middle"></span>' : '') + '</div>' +
+                '<div class="item-sub tabular">' + l.time + ' • Каб. ' + l.room + '</div>' +
+              '</div>' +
+            '</div>' +
+            '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0">' +
+              '<span style="font-size:10.5px;font-weight:600;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.12)">ДЗ</span>' +
+              CHEVRON_SVG +
+            '</div>' +
+          '</button>';
+        }).join('') :
+        '<div class="glass-card snow-surface" style="padding:36px 20px;text-align:center">' +
+          '<div style="font-size:34px;margin-bottom:8px">🎄</div>' +
+          '<div style="font-size:18px;font-weight:700">Каникулы</div>' +
+          '<div style="font-size:13px;color:var(--text-dim);margin-top:4px">Уроков в этот день нет</div>' +
+        '</div>';
+
+        return '<div class="tab-pane">' +
+          '<div><h1 class="page-title">Расписание</h1><div class="page-sub">Неделя • 28 дек — 2 янв</div></div>' +
+          '<div class="day-strip">' + strip + '</div>' +
+          '<div class="list-stack">' + body + '</div>' +
+        '</div>';
+      }
+
+      function renderHomework() {
+        var pending = pendingHwCount();
+        var f = state.hwFilter || 'all';
+        var shown = state.homework.filter(function (h) {
+          if (f === 'done') return h.done;
+          if (f === 'tomorrow') return !h.done && isTomorrow(h);
+          return true;
+        });
+        var filterRow = '<div class="segmented" style="margin:12px 0">' +
+          '<div class="segmented-thumb" style="width:calc((100% - 6px) / 3);transform:translateX(' + (['tomorrow', 'all', 'done'].indexOf(f) * 100) + '%)"></div>' +
+          [['tomorrow', 'На завтра'], ['all', 'Все'], ['done', 'Сделано']].map(function (x) {
+            return '<button class="segmented-btn ' + (f === x[0] ? 'active' : '') + '" onclick="setHwFilter(\'' + x[0] + '\')">' + x[1] + '</button>';
+          }).join('') + '</div>';
+        var cards = shown.map(function (h) {
+          return '<button class="item-card glass-card snow-surface pressable" onclick="toggleHw(\'' + h.id + '\')" style="opacity:' + (h.done ? '0.55' : '1') + '">' +
+            '<div class="item-left">' + iconHTML(h.subject) +
+              '<div style="min-width:0">' +
+                '<div class="item-title ' + (h.done ? 'done-text' : '') + '">' + h.subject + ' <span style="font-size:11px;font-weight:500;color:var(--text-dim)">• ' + h.due + '</span></div>' +
+                '<div class="item-sub ' + (h.done ? 'done-text' : '') + '" style="white-space:normal;line-height:1.35">' + h.text + '</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="hw-check ' + (h.done ? 'done' : '') + '">' +
+              (h.done ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5L20 7"/></svg>' : '') +
+            '</div>' +
+          '</button>';
+        }).join('');
+
+        var emptyState = pending === 0
+          ? '<div class="glass-hero snow-surface" style="text-align:center;padding:24px 16px">' +
+              '<div style="font-size:32px;margin-bottom:6px">✨</div>' +
+              '<div style="font-size:16px;font-weight:700">Всё выполнено! Можно отдыхать</div>' +
+              '<div style="font-size:12.5px;color:var(--text-dim);margin-top:4px">Все задания отмечены как готовые</div>' +
+            '</div>'
+          : '';
+
+        return '<div class="tab-pane">' +
+          '<div style="display:flex;align-items:flex-end;justify-content:space-between">' +
+            '<div><h1 class="page-title">Задания</h1><div class="page-sub">Осталось выполнить: <strong class="tabular" style="color:#fff">' + pending + '</strong></div></div>' +
+            '<button class="glass-circle-btn" onclick="openAddHwSheet()" aria-label="Добавить задание"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 5v14M5 12h14"/></svg></button>' +
+          '</div>' +
+          filterRow +
+          (f === 'all' ? emptyState : '') +
+          '<div class="list-stack">' + (cards || '<div class="glass-card" style="padding:18px;text-align:center;color:var(--text-dim)">Здесь пока пусто</div>') + '</div>' +
+        '</div>';
+      }
+
+      function renderGrades() {
+        var avg = overallAvg();
+        var cards = state.grades.map(function (g, idx) {
+          var subAvg = calcAvg(g.marks).toFixed(2);
+          var badges = g.marks.map(function (m) {
+            return markHTML(m.v, m.w > 1 ? 'outline:1px solid rgba(255,255,255,0.45);outline-offset:1px;' : '');
+          }).join('');
+          return '<button class="glass-card snow-surface pressable" style="padding:15px;text-align:left;width:100%" onclick="openCalcSheet(' + idx + ')">' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">' +
+              '<div style="display:flex;align-items:center;gap:10px">' + iconHTML(g.subject) + '<span style="font-size:15px;font-weight:600">' + g.subject + '</span></div>' +
+              '<div style="display:flex;align-items:center;gap:6px"><span class="tabular" style="font-size:15px;font-weight:700;color:rgba(255,255,255,0.92)">' + subAvg + '</span>' + CHEVRON_SVG + '</div>' +
+            '</div>' +
+            '<div style="display:flex;flex-wrap:wrap;gap:7px">' + badges + '</div>' +
+          '</button>';
+        }).join('');
+
+        return '<div class="tab-pane">' +
+          '<div style="display:flex;align-items:flex-end;justify-content:space-between">' +
+            '<div><h1 class="page-title">Оценки</h1><div class="page-sub">Нажми на предмет для калькулятора</div></div>' +
+            '<div class="avg-pill tabular">★ ' + avg + '</div>' +
+          '</div>' +
+          '<div class="list-stack">' + cards + '</div>' +
+        '</div>';
+      }
+
+      function renderProfile() {
+        var avg = overallAvg();
+        var wm = WEATHER_META[state.particlesMode] || WEATHER_META.snow;
+        return '<div class="tab-pane">' +
+          '<div class="glass-hero snow-surface" style="text-align:center;padding:24px 18px">' +
+            '<div class="glass-circle-btn avatar" style="width:72px;height:72px;font-size:24px;margin:0 auto 12px">УЧ<span class="avatar-dot" style="width:14px;height:14px"></span></div>' +
+            '<div style="font-size:22px;font-weight:700">Ученик</div>' +
+            '<div style="font-size:13px;color:var(--text-dim);margin-top:4px">Ученик • Средний балл ' + avg + '</div>' +
+          '</div>' +
+          '<div class="glass-card snow-surface" style="overflow:hidden">' +
+            '<button class="pressable" style="width:100%;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);text-align:left" onclick="openWeatherSheet()">' +
+              '<div><div style="font-size:14.5px;font-weight:500">Погода и атмосфера</div><div style="font-size:12px;color:var(--text-dim)">' + wm.temp + ' • ' + wm.desc + '</div></div>' +
+              CHEVRON_SVG +
+            '</button>' +
+            '<button class="pressable" style="width:100%;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);text-align:left" onclick="shakeSnowOff()">' +
+              '<div><div style="font-size:14.5px;font-weight:500">Стряхнуть снег сейчас</div><div style="font-size:12px;color:var(--text-dim)">Очистить верхние грани карточек</div></div>' +
+              CHEVRON_SVG +
+            '</button>' +
+            '<button class="pressable" style="width:100%;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;text-align:left" onclick="openShareSheet()">' +
+              '<div><div style="font-size:14.5px;font-weight:500">Поделиться итогом недели</div><div style="font-size:12px;color:var(--text-dim)">Карточка-квитанция для Telegram</div></div>' +
+              CHEVRON_SVG +
+            '</button>' +
+          '</div>' +
+        '</div>';
+      }
+
+      /* ======================================================================
+         6. Render & Navigation
+         ====================================================================== */
+      var sliderTimer = null;
+
+      function stopSlider() {
+        if (sliderTimer) { clearInterval(sliderTimer); sliderTimer = null; }
+      }
+
+      function initSlider() {
+        stopSlider();
+        var track = document.getElementById('walt-track');
+        if (!track) return;
+        track.addEventListener('scroll', function () {
+          var w = track.clientWidth + 12;
+          if (w <= 0) return;
+          var idx = Math.round(track.scrollLeft / w);
+          if (idx !== state.sliderIndex && idx >= 0 && idx < SLIDES.length) {
+            state.sliderIndex = idx;
+            document.querySelectorAll('.walt-dot').forEach(function (d) {
+              d.classList.toggle('active', Number(d.dataset.dot) === idx);
+            });
+          }
+        }, { passive: true });
+        sliderTimer = setInterval(function () {
+          if (state.activeTab !== 'diary' || state.activeSheet) return;
+          var t = document.getElementById('walt-track');
+          if (!t) return;
+          var next = (state.sliderIndex + 1) % SLIDES.length;
+          t.scrollTo({ left: next * (t.clientWidth + 12), behavior: 'smooth' });
+          state.sliderIndex = next;
+          document.querySelectorAll('.walt-dot').forEach(function (d) {
+            d.classList.toggle('active', Number(d.dataset.dot) === next);
+          });
+        }, 4500);
+      }
+
+      function updateDock() {
+        var idx = TABS.indexOf(state.activeTab);
+        var pill = document.getElementById('dock-pill');
+        if (pill && !isDockDragging && idx >= 0) {
+          pill.style.transform = 'translateX(' + (idx * 100) + '%) scale(1)';
+        }
+        document.querySelectorAll('.dock-btn').forEach(function (b) {
+          b.classList.toggle('active', b.dataset.tab === state.activeTab);
+        });
+        var pending = pendingHwCount();
+        var badge = document.getElementById('dock-hw-badge');
+        if (badge) {
+          badge.style.display = pending > 0 ? 'flex' : 'none';
+          badge.textContent = String(pending);
+        }
+      }
+
+      function render() {
+        updateAmbient();
+        syncWeatherUI();
+        var area = document.getElementById('content-area');
+        if (!area) return;
+        if (state.activeTab === 'diary') {
+          area.innerHTML = renderDiary();
+          initSlider();
+        } else {
+          stopSlider();
+          if (state.activeTab === 'schedule') area.innerHTML = renderSchedule();
+          else if (state.activeTab === 'homework') area.innerHTML = renderHomework();
+          else if (state.activeTab === 'grades') area.innerHTML = renderGrades();
+          else if (state.activeTab === 'profile') area.innerHTML = renderProfile();
+        }
+        updateDock();
+      }
+
+      window.switchTab = function (tab, fromDrag) {
+        if (state.activeTab === tab) return;
+        haptic('select');
+        state.activeTab = tab;
+        render();
+        if (!fromDrag) window.scrollTo({ top: 0, behavior: 'smooth' });
+      };
+
+      window.setDayMode = function (mode) { haptic('select'); state.dayMode = mode; render(); };
+      window.selectDay = function (d) { haptic('select'); state.selectedDay = d; render(); };
+      window.goToSlide = function (idx) {
+        var t = document.getElementById('walt-track');
+        if (t) { haptic('select'); t.scrollTo({ left: idx * (t.clientWidth + 12), behavior: 'smooth' }); }
+      };
+      window.toggleHw = function (id) {
+        var item = state.homework.find(function (h) { return h.id === id; });
+        if (!item) return;
+        item.done = !item.done;
+        haptic(item.done ? 'success' : 'light');
+        render();
+      };
+
+      /* ======================================================================
+         7. Apple Weather-Style Smooth Pop-up Modals (with Drag-to-Dismiss)
+         ====================================================================== */
+      function showSheet(name, html) {
+        state.activeSheet = name;
+        var overlay = document.getElementById('sheet-overlay');
+        var panel = document.getElementById('sheet-panel');
+        var body = document.getElementById('sheet-body');
+        body.innerHTML = html;
+        panel.style.transform = '';
+        panel.style.transition = '';
+        document.body.classList.add('modal-open');
+        overlay.classList.add('open');
+        haptic('light');
+      }
+
+      window.closeSheet = function () {
+        if (!state.activeSheet) return;
+        state.activeSheet = null;
+        var overlay = document.getElementById('sheet-overlay');
+        var panel = document.getElementById('sheet-panel');
+        panel.style.transform = '';
+        panel.style.transition = '';
+        document.body.classList.remove('modal-open');
+        overlay.classList.remove('open');
+        haptic('select');
+      };
+
+      function initSheetDrag() {
+        var handle = document.getElementById('sheet-handle-wrap');
+        var panel = document.getElementById('sheet-panel');
+        if (!handle || !panel) return;
+        var startY = 0, dy = 0, dragging = false;
+
+        handle.addEventListener('pointerdown', function (e) {
+          dragging = true;
+          startY = e.clientY;
+          dy = 0;
+          panel.style.transition = 'none';
+          try { handle.setPointerCapture(e.pointerId); } catch (err) {}
+        });
+        handle.addEventListener('pointermove', function (e) {
+          if (!dragging) return;
+          dy = Math.max(0, e.clientY - startY);
+          panel.style.transform = 'translate(-50%, ' + dy + 'px)';
+        });
+        function endSheetDrag() {
+          if (!dragging) return;
+          dragging = false;
+          panel.style.transition = '';
+          if (dy > 90) {
+            window.closeSheet();
+          } else {
+            panel.style.transform = '';
+          }
+        }
+        handle.addEventListener('pointerup', endSheetDrag);
+        handle.addEventListener('pointercancel', endSheetDrag);
+      }
+
+      /* Weather & Conditions Apple Weather-style Pop-up */
+      function renderWeatherSheetBody() {
+        var m = WEATHER_META[state.particlesMode] || WEATHER_META.snow;
+        var activeIdx = WEATHER_MODES.indexOf(state.particlesMode);
+        if (activeIdx < 0) activeIdx = 0;
+
+        var modeBtns = [
+          { id: 'snow', label: 'Снег', icon: '<path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07"/>' },
+          { id: 'rain', label: 'Дождь', icon: '<path d="M16 13v8M8 13v8M12 15v8M20 16.58A5 5 0 0 0 18 7h-1.26A8 8 0 1 0 4 15.25"/>' },
+          { id: 'sparks', label: 'Искры', icon: '<path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z"/>' },
+          { id: 'off', label: 'Ясно', icon: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2"/>' }
+        ].map(function (b) {
+          var active = b.id === state.particlesMode;
+          return '<button class="segmented-btn ' + (active ? 'active' : '') + '" onclick="setParticlesMode(\'' + b.id + '\')" aria-label="' + b.label + '">' +
+            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + b.icon + '</svg>' +
+          '</button>';
+        }).join('');
+
+        var hourly = [
+          { t: 'Сейчас', v: m.temp, e: state.particlesMode === 'rain' ? '🌧' : state.particlesMode === 'off' ? '☁️' : '❄️' },
+          { t: '12:00', v: '−6°', e: '❄️' },
+          { t: '13:00', v: '−6°', e: '☁️' },
+          { t: '14:00', v: '−7°', e: '☁️' },
+          { t: '15:00', v: '−8°', e: '🌙' }
+        ].map(function (h) {
+          return '<div class="hourly-item"><span class="hourly-time tabular">' + h.t + '</span><span style="font-size:18px">' + h.e + '</span><span class="hourly-temp tabular">' + h.v + '</span></div>';
+        }).join('');
+
+        return '<div class="sheet-topbar">' +
+            '<div class="sheet-title">Атмосфера</div>' +
+            closeBtnHTML() +
+          '</div>' +
+          '<div style="text-align:center;margin:4px 0 18px">' +
+            '<div class="tabular" style="font-size:56px;font-weight:300;letter-spacing:-0.04em;line-height:1">' + m.temp + '</div>' +
+            '<div style="font-size:14px;color:var(--text-dim);margin-top:6px">' + m.desc + ' • Ощущается как ' + m.feels + '</div>' +
+          '</div>' +
+          '<div class="segmented" style="margin-bottom:14px">' +
+            '<div class="segmented-thumb" style="width:calc((100% - 6px) / 4);transform:translateX(' + (activeIdx * 100) + '%)"></div>' +
+            modeBtns +
+          '</div>' +
+          '<div class="hourly-strip" style="margin-bottom:14px">' + hourly + '</div>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' +
+            '<button class="secondary-btn" onclick="shakeSnowOff();closeSheet()">Стряхнуть снег</button>' +
+            '<button class="primary-btn" onclick="closeSheet()">Готово</button>' +
+          '</div>';
+      }
+
+      window.openWeatherSheet = function () {
+        showSheet('weather', renderWeatherSheetBody());
+      };
+
+      window.setParticlesMode = function (mode) {
+        state.particlesMode = mode;
+        syncWeatherUI();
+        initParticles();
+        haptic('select');
+        if (state.activeSheet === 'weather') {
+          document.getElementById('sheet-body').innerHTML = renderWeatherSheetBody();
+        }
+        if (state.activeTab === 'profile') render();
+      };
+
+      window.openLessonSheet = function (id) {
+        var found = null;
+        Object.keys(state.schedule).forEach(function (k) {
+          state.schedule[k].forEach(function (l) { if (l.id === id) found = l; });
+        });
+        if (!found) return;
+        showSheet('lesson',
+          '<div class="sheet-topbar">' +
+            '<div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1">' +
+              iconHTML(found.name) +
+              '<div style="min-width:0"><div style="font-size:19px;font-weight:700">' + found.name + '</div>' +
+              '<div class="tabular" style="font-size:12.5px;color:var(--text-dim)">' + found.time + ' • Каб. ' + found.room + '</div></div>' +
+            '</div>' +
+            closeBtnHTML() +
+          '</div>' +
+          '<div class="glass-card" style="padding:14px;margin-bottom:10px">' +
+            '<div style="font-size:11px;color:var(--text-dim);margin-bottom:4px">Тема урока</div>' +
+            '<div style="font-size:14.5px">' + found.topic + '</div>' +
+          '</div>' +
+          '<div class="glass-card" style="padding:14px;margin-bottom:16px">' +
+            '<div style="font-size:11px;color:var(--text-dim);margin-bottom:4px">Домашнее задание</div>' +
+            '<div style="font-size:14.5px">' + found.hw + '</div>' +
+          '</div>' +
+          '<button class="primary-btn" onclick="closeSheet()">Понятно</button>'
+        );
+      };
+
+      window.openAddHwSheet = function () {
+        showSheet('addHw',
+          '<div class="sheet-topbar">' +
+            '<div class="sheet-title">Новое задание</div>' +
+            closeBtnHTML() +
+          '</div>' +
+          '<div style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px">' +
+            '<input id="hw-in-subj" class="form-input" placeholder="Предмет (например, Алгебра)" value="Алгебра" />' +
+            '<input id="hw-in-due" class="form-input" placeholder="Срок (например, до 30 дек)" value="до 30 дек" />' +
+            '<textarea id="hw-in-text" class="form-input" rows="3" placeholder="Текст задания..."></textarea>' +
+          '</div>' +
+          '<button class="primary-btn" onclick="saveNewHw()">Добавить</button>'
+        );
+      };
+
+      window.saveNewHw = function () {
+        var subj = (document.getElementById('hw-in-subj').value || 'Предмет').trim();
+        var due = (document.getElementById('hw-in-due').value || 'до завтра').trim();
+        var text = (document.getElementById('hw-in-text').value || '').trim();
+        if (!text) return;
+        state.homework.unshift({ id: 'hw' + Date.now(), subject: subj, due: due, text: text, done: false });
+        haptic('success');
+        closeSheet();
+        render();
+      };
+
+      function spawnConfetti(x, y) {
+        var colors = ['#30D158', '#0A84FF', '#FFD60A', '#FFFFFF', '#64D2FF'];
+        for (var i = 0; i < 16; i++) {
+          var el = document.createElement('div');
+          el.className = 'confetti-piece';
+          el.style.left = x + 'px';
+          el.style.top = y + 'px';
+          el.style.background = colors[i % colors.length];
+          var angle = (Math.PI * 2 * i) / 16;
+          var dist = 46 + Math.random() * 74;
+          el.style.setProperty('--tx', Math.cos(angle) * dist + 'px');
+          el.style.setProperty('--ty', (Math.sin(angle) * dist - 18) + 'px');
+          el.style.setProperty('--rot', (Math.random() * 360) + 'deg');
+          document.body.appendChild(el);
+          setTimeout(function (node) { node.remove(); }, 950, el);
+        }
+      }
+
+      function renderCalcSheetBody() {
+        var g = state.grades[state.calcSubjectIdx];
+        var baseAvg = calcAvg(g.marks);
+        var newAvg = calcAvg(g.marks, state.calcVirtual);
+        var diff = newAvg - baseAvg;
+        var diffStr = (diff >= 0 ? '+' : '') + diff.toFixed(2);
+        var virtualBadges = state.calcVirtual.length
+          ? state.calcVirtual.map(function (m) { return markHTML(m.v, m.w === 2 ? 'outline:1px solid #fff;' : ''); }).join('')
+          : '<span style="font-size:12px;color:var(--text-muted)">Добавь будущие оценки ниже</span>';
+        var goal = g.goal || 4.5;
+        var sum = 0, weight = 0;
+        g.marks.concat(state.calcVirtual).forEach(function (m) { sum += m.v * (m.w || 1); weight += m.w || 1; });
+        var need = Math.max(0, Math.ceil((goal * weight - sum) / (5 - goal) - 1e-9));
+        var tip = need ? 'До цели ' + goal.toFixed(2) + ' не хватает пятёрок (1×): ' + need : 'Цель ' + goal.toFixed(2) + ' достигнута';
+        var goalRow = '<div style="font-size:12px;color:var(--text-dim);margin-bottom:6px">Цель по предмету</div><div class="segmented" style="margin-bottom:12px">' +
+          '<div class="segmented-thumb" style="width:calc((100% - 6px) / 3);transform:translateX(' + ([4, 4.5, 4.75].indexOf(goal) * 100) + '%)"></div>' +
+          [4, 4.5, 4.75].map(function (t) { return '<button class="segmented-btn ' + (t === goal ? 'active' : '') + '" onclick="setGoal(' + t + ')">' + t.toFixed(2) + '</button>'; }).join('') +
+          '</div>';
+        var wIdx = state.calcWeight === 2 ? 1 : 0;
+
+        return '<div class="sheet-topbar">' +
+            '<div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1">' +
+              iconHTML(g.subject) +
+              '<div style="min-width:0"><div style="font-size:19px;font-weight:700">' + g.subject + '</div>' +
+              '<div style="font-size:12px;color:var(--text-dim)">Сколько до цели?</div></div>' +
+            '</div>' +
+            closeBtnHTML() +
+          '</div>' +
+          '<div class="glass-card" style="padding:16px;text-align:center;margin-bottom:12px">' +
+            '<div class="tabular" style="font-size:42px;font-weight:700;line-height:1">' + newAvg.toFixed(2) + '</div>' +
+            '<div style="font-size:12.5px;color:' + (diff >= 0 ? '#75eb95' : '#ff857d') + ';margin-top:6px">' + (state.calcVirtual.length ? 'Изменение: ' + diffStr + ' • ' : '') + tip + '</div>' +
+          '</div>' +
+          goalRow +
+          '<div class="segmented" style="margin-bottom:12px">' +
+            '<div class="segmented-thumb" style="width:calc((100% - 6px) / 2);transform:translateX(' + (wIdx * 100) + '%)"></div>' +
+            '<button class="segmented-btn ' + (wIdx === 0 ? 'active' : '') + '" onclick="setCalcWeight(1)">Обычная 1×</button>' +
+            '<button class="segmented-btn ' + (wIdx === 1 ? 'active' : '') + '" onclick="setCalcWeight(2)">Важная 2×</button>' +
+          '</div>' +
+          '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px">' +
+            [5, 4, 3, 2].map(function (v) {
+              return '<button class="mark-badge mark-' + v + ' pressable" style="width:100%;height:46px;font-size:17px;border-radius:14px" onclick="addVirtualMark(' + v + ', event)">+' + v + '</button>';
+            }).join('') +
+          '</div>' +
+          '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px;min-height:30px;align-items:center">' + virtualBadges + '</div>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' +
+            '<button class="secondary-btn" onclick="resetCalc()">Сбросить</button>' +
+            '<button class="primary-btn" onclick="closeSheet()">Готово</button>' +
+          '</div>';
+      }
+
+      window.openCalcSheet = function (idx) {
+        state.calcSubjectIdx = idx;
+        state.calcVirtual = [];
+        state.calcWeight = 1;
+        showSheet('calc', renderCalcSheetBody());
+      };
+      window.setGoal = function (t) {
+        state.grades[state.calcSubjectIdx].goal = t;
+        haptic('select');
+        document.getElementById('sheet-body').innerHTML = renderCalcSheetBody();
+      };
+      window.setCalcWeight = function (w) {
+        state.calcWeight = w;
+        haptic('select');
+        document.getElementById('sheet-body').innerHTML = renderCalcSheetBody();
+      };
+      window.addVirtualMark = function (v, ev) {
+        state.calcVirtual.push({ v: v, w: state.calcWeight });
+        haptic(v === 5 ? 'success' : 'light');
+        if (v === 5 && ev) spawnConfetti(ev.clientX || window.innerWidth / 2, ev.clientY || window.innerHeight / 2);
+        document.getElementById('sheet-body').innerHTML = renderCalcSheetBody();
+      };
+      window.resetCalc = function () {
+        state.calcVirtual = [];
+        haptic('light');
+        document.getElementById('sheet-body').innerHTML = renderCalcSheetBody();
+      };
+
+      window.openShareSheet = function () {
+        var avg = overallAvg();
+        showSheet('share',
+          '<div class="sheet-topbar">' +
+            '<div class="sheet-title">Итог недели</div>' +
+            closeBtnHTML() +
+          '</div>' +
+          '<div class="glass-hero" style="margin-bottom:16px;padding:18px">' +
+            '<div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-dim);margin-bottom:12px">' +
+              '<span>МОЙ ДНЕВНИК</span><span>28 ДЕКАБРЯ</span>' +
+            '</div>' +
+            '<div class="tabular" style="font-size:44px;font-weight:700;line-height:1">' + avg + '</div>' +
+            '<div style="font-size:13px;color:#75eb95;margin-top:6px">+0.12 балла за неделю • Стрик 5 дней 🔥</div>' +
+            '<div style="border-top:1px dashed rgba(255,255,255,0.2);margin-top:14px;padding-top:12px;font-size:12.5px;color:var(--text-dim);display:flex;justify-content:space-between">' +
+              '<span>Выполнено ДЗ</span><strong style="color:#fff">14 / 15</strong>' +
+            '</div>' +
+          '</div>' +
+          '<button class="primary-btn" onclick="closeSheet()">Отлично</button>'
+        );
+      };
+
+      /* ======================================================================
+         8. Bottom Dock Continuous Scrubbing
+         ====================================================================== */
+      var isDockDragging = false;
+      var dockPointerId = null;
+
+      function initDockScrubbing() {
+        var dock = document.getElementById('bottom-dock');
+        var pill = document.getElementById('dock-pill');
+        if (!dock || !pill) return;
+
+        function movePill(clientX) {
+          var rect = dock.getBoundingClientRect();
+          var pad = 6;
+          var innerW = rect.width - pad * 2;
+          var tabW = innerW / TABS.length;
+          var maxX = innerW - tabW;
+          var x = Math.max(0, Math.min(maxX, clientX - rect.left - pad - tabW / 2));
+          pill.style.transform = 'translateX(' + x + 'px) scale(1.06)';
+          var targetIdx = Math.max(0, Math.min(TABS.length - 1, Math.floor((x + tabW / 2) / tabW)));
+          if (TABS[targetIdx] && TABS[targetIdx] !== state.activeTab) {
+            window.switchTab(TABS[targetIdx], true);
+          }
+        }
+
+        dock.addEventListener('pointerdown', function (e) {
+          if (e.pointerType === 'mouse' && e.button !== 0) return;
+          isDockDragging = true;
+          dockPointerId = e.pointerId;
+          try { dock.setPointerCapture(e.pointerId); } catch (err) {}
+          pill.classList.add('dragging');
+          movePill(e.clientX);
+        });
+        dock.addEventListener('pointermove', function (e) {
+          if (!isDockDragging || e.pointerId !== dockPointerId) return;
+          movePill(e.clientX);
+        });
+        function endDrag(e) {
+          if (!isDockDragging || e.pointerId !== dockPointerId) return;
+          isDockDragging = false;
+          dockPointerId = null;
+          try { dock.releasePointerCapture(e.pointerId); } catch (err) {}
+          pill.classList.remove('dragging');
+          updateDock();
+        }
+        dock.addEventListener('pointerup', endDrag);
+        dock.addEventListener('pointercancel', endDrag);
+      }
+
+      /* ======================================================================
+         9. Pull-to-Refresh Gesture
+         ====================================================================== */
+      function initPullToRefresh() {
+        var startY = 0, pulling = false;
+        var ptr = document.getElementById('ptr-pill');
+
+        window.addEventListener('touchstart', function (e) {
+          if (!state.activeSheet && window.scrollY <= 0 && e.touches && e.touches[0]) {
+            startY = e.touches[0].clientY;
+            pulling = true;
+          }
+        }, { passive: true });
+        window.addEventListener('touchmove', function (e) {
+          if (!pulling || !e.touches || !e.touches[0]) return;
+          var dy = e.touches[0].clientY - startY;
+          if (dy > 20 && window.scrollY <= 0) {
+            ptr.classList.add('show');
+            ptr.style.transform = 'translate(-50%, ' + Math.min(54, dy * 0.45 - 20) + 'px)';
+          }
+        }, { passive: true });
+        window.addEventListener('touchend', function () {
+          if (!pulling) return;
+          pulling = false;
+          if (ptr.classList.contains('show')) {
+            haptic('light');
+            if (typeof window.syncDiary === 'function') {
+              window.syncDiary(true);
+            } else {
+              setTimeout(function () {
+                ptr.classList.remove('show');
+                ptr.style.transform = 'translate(-50%, -70px)';
+              }, 900);
+            }
+          }
+        }, { passive: true });
+      }
+
+      /* ======================================================================
+         10. Apple Weather-style Snow / Rain / Sparks Physics (3 depth layers)
+         ====================================================================== */
+      var canvas = document.getElementById('snow-canvas');
+      var ctx = null;
+      var particles = [];
+      var fallingCaps = [];
+      var cardSnow = new Map();
+      var tick = 0;
+      var lastScrollY = 0;
+
+      function resizeCanvas() {
+        try {
+          if (!canvas) return;
+          canvas.width = window.innerWidth;
+          canvas.height = window.innerHeight;
+        } catch (e) {}
+      }
+
+      function makeFlake(randomY) {
+        var mode = state.particlesMode;
+        var isRain = mode === 'rain';
+        var isSpark = mode === 'sparks';
+        var rRoll = Math.random();
+        var layer = (isSpark || isRain) ? 1 : (rRoll < 0.5 ? 0 : rRoll < 0.85 ? 1 : 2);
+        return {
+          x: Math.random() * (canvas.width || 400),
+          y: randomY ? Math.random() * (canvas.height || 800) : -14,
+          r: isSpark ? (Math.random() * 1.4 + 0.6) : (layer === 0 ? Math.random() * 1.1 + 0.6 : layer === 1 ? Math.random() * 1.9 + 1.3 : Math.random() * 4.2 + 2.8),
+          vy: isRain ? (9 + Math.random() * 5) : (layer === 0 ? 0.35 + Math.random() * 0.35 : layer === 1 ? 0.7 + Math.random() * 0.6 : 1.1 + Math.random() * 0.9),
+          vx: isRain ? -1.4 : ((Math.random() - 0.5) * (layer === 2 ? 0.7 : 0.35)),
+          layer: layer,
+          alpha: isRain ? 0.25 + Math.random() * 0.25 : (layer === 0 ? 0.25 + Math.random() * 0.25 : layer === 1 ? 0.38 + Math.random() * 0.38 : 0.14 + Math.random() * 0.16),
+          phase: Math.random() * Math.PI * 2
+        };
+      }
+
+      function initParticles() {
+        particles = [];
+        fallingCaps = [];
+        cardSnow.forEach(function (v, key) { cardSnow.set(key, 0.05); });
+        if (state.particlesMode === 'off') return;
+        var count = state.particlesMode === 'sparks' ? 40 : state.particlesMode === 'rain' ? 70 : 85;
+        for (var i = 0; i < count; i++) particles.push(makeFlake(true));
+      }
+
+      function getSnowSurfaces() {
+        var list = [];
+        try {
+          var els = document.querySelectorAll('.snow-surface, .bottom-dock');
+          var dock = document.querySelector('.bottom-dock');
+          var dockTop = dock && !state.activeSheet ? dock.getBoundingClientRect().top : window.innerHeight;
+          for (var i = 0; i < els.length; i++) {
+            var r = els[i].getBoundingClientRect();
+            var isDock = els[i] === dock;
+            if (isDock && state.activeSheet) continue;
+            if (r.width >= 90 && r.height >= 36 && r.top > 0 && r.top < (isDock ? window.innerHeight : dockTop - 8)) {
+              if (els[i]._radius === undefined) els[i]._radius = parseFloat(getComputedStyle(els[i]).borderTopLeftRadius) || 0;
+              list.push({ key: i + '_' + Math.round(r.width), left: r.left, right: r.right, top: r.top, width: r.width, seed: i, radius: Math.max(1, Math.min(els[i]._radius, r.height / 2)) });
+            }
+          }
+        } catch (e) {}
+        return list;
+      }
+
+      window.shakeSnowOff = function () {
+        haptic('medium');
+        try {
+          getSnowSurfaces().forEach(function (s) {
+            var amt = cardSnow.get(s.key) || 0;
+            if (amt > 0.08) {
+              var n = Math.min(12, Math.floor(amt * 10));
+              for (var i = 0; i < n; i++) {
+                fallingCaps.push({
+                  x: s.left + 16 + Math.random() * Math.max(10, s.width - 32),
+                  y: s.top,
+                  r: 1.5 + Math.random() * 2,
+                  vx: (Math.random() - 0.5) * 1.6,
+                  vy: 1.4 + Math.random() * 2.2,
+                  life: 1
+                });
+              }
+            }
+          });
+          cardSnow.forEach(function (v, key) { cardSnow.set(key, 0.05); });
+        } catch (e) {}
+      };
+
+      function drawCap(ctx, s, amt) {
+        var k = s.seed * 9301 + 49297;
+        function rnd() { k = (k * 9301 + 49297) % 233280; return k / 233280; }
+        rnd(); rnd();
+        var gap = 0.3 + rnd() * 0.4, gapW = 0.08 + rnd() * 0.16, hl = 0.6 + rnd() * 0.55, hr = 0.6 + rnd() * 0.55;
+        var f1 = 0.04 + rnd() * 0.07, f2 = 0.15 + rnd() * 0.18, p1 = rnd() * 6.28, p2 = rnd() * 6.28;
+        var R = s.radius, n = Math.ceil(s.width / 3), seed = s.seed * 7.13, top = [], base = [];
+        for (var i = 0; i <= n; i++) {
+          var dx = s.width * i / n, d = Math.min(dx, s.width - dx);
+          var drop = d < R ? R - Math.sqrt(R * R - (R - d) * (R - d)) : 0;
+          if (drop > R * 0.5) continue;
+          var u = dx / s.width;
+          var side = Math.max(0, Math.min(1, (Math.abs(u - gap) - gapW) / 0.22)) * (u < gap ? hl : hr);
+          var noise = 0.75 + 0.24 * Math.sin(dx * f1 + p1) + 0.16 * Math.sin(dx * f2 + p2) + 0.07 * Math.sin(dx * 0.71 + p1);
+          var th = (1.5 + amt * 7) * side * noise * Math.min(1, (R * 0.5 - drop) / 5 + 0.15);
+          var x = s.left + dx, y = s.top + drop;
+          top.push([x, y - th]);
+          base.push([x, y + Math.min(2, th)]);
+        }
+        if (top.length < 2) return;
+        ctx.beginPath();
+        top.concat(base.reverse()).forEach(function (q, i) { if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); });
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(232,237,245,0.94)';
+        ctx.fill();
+        base.forEach(function (q, i) {
+          if (Math.abs((q[0] - s.left) / s.width - gap) < gapW + 0.1 || rnd() < 0.55) return;
+          ctx.fillStyle = 'rgba(255,255,255,0.35)';
+          ctx.fillRect(q[0], q[1] + ((i * 37 + s.seed * 11) % 7), 1, 1);
+        });
+      }
+
+      /* Шапки лежат внутри самих блоков и прокручиваются вместе с ними */
+      function dropFlake(x, y) {
+        fallingCaps.push({ x: x, y: y, r: 1 + Math.random() * 2, vx: (Math.random() - 0.5) * 1.6, vy: 0.6 + Math.random() * 1.6, life: 1 });
+      }
+      function brushSnow(e) {
+        if (state.particlesMode !== 'snow' || state.activeSheet) return;
+        var t = e.touches ? e.touches[0] : e;
+        document.querySelectorAll('.snow-cap').forEach(function (c) {
+          var r = c.getBoundingClientRect();
+          var x = t.clientX - r.left, y = t.clientY - r.top;
+          if (x < 0 || x > r.width || y < -8 || y > r.height + 8) return;
+          var g = c.getContext('2d');
+          g.save();
+          g.globalCompositeOperation = 'destination-out';
+          g.beginPath(); g.arc(x, y, 16, 0, Math.PI * 2); g.fill();
+          g.restore();
+          for (var i = 0; i < 3; i++) dropFlake(t.clientX + (Math.random() - 0.5) * 20, t.clientY);
+        });
+      }
+      ['touchstart', 'touchmove', 'mousedown'].forEach(function (n) { document.addEventListener(n, brushSnow, { passive: true }); });
+
+      function ensureCaps() {
+        document.querySelectorAll('.glass-hero, .walt-slide, .bottom-dock').forEach(function (el, i) {
+          var w = el.offsetWidth;
+          if (!w) return;
+          var c = el.querySelector(':scope > .snow-cap');
+          var level = Math.round((state.lessonTotal - state.timerSeconds) / state.lessonTotal * 10);
+          if (c && c._w === w && c._level === level) return;
+          if (!c) { c = document.createElement('canvas'); c.className = 'snow-cap'; c.setAttribute('aria-hidden', 'true'); el.appendChild(c); }
+          var dpr = window.devicePixelRatio || 1;
+          c._w = w; c._level = level;
+          c.width = w * dpr; c.height = 22 * dpr; c.style.width = w + 'px';
+          var g = c.getContext('2d');
+          g.scale(dpr, dpr);
+          var r = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
+          drawCap(g, { left: 0, top: 11, width: w, seed: i + 1 + TABS.indexOf(state.activeTab) * 17, radius: Math.max(1, Math.min(r, el.offsetHeight / 2)) }, 0.15 + level * 0.11);
+        });
+      }
+
+      function drawSnow() {
+        try {
+          if (!ctx) return;
+          tick++;
+          ensureCaps();
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          if (state.particlesMode === 'off') {
+            requestAnimationFrame(drawSnow);
+            return;
+          }
+          var isSnow = state.particlesMode === 'snow';
+          var isRain = state.particlesMode === 'rain';
+          var surfaces = [];
+
+          for (var i = 0; i < particles.length; i++) {
+            var p = particles[i];
+            var prevY = p.y;
+            p.x += p.vx + (isSnow ? Math.sin(tick * 0.015 + p.phase) * 0.25 : 0);
+            p.y += p.vy;
+
+            if (isSnow && p.layer === 1) {
+              for (var j = 0; j < surfaces.length; j++) {
+                var s = surfaces[j];
+                if (p.x >= s.left + 16 && p.x <= s.right - 16 && prevY <= s.top + 2 && p.y >= s.top - 1) {
+                  cardSnow.set(s.key, Math.min(1, (cardSnow.get(s.key) || 0) + 0.06));
+                  particles[i] = makeFlake(false);
+                  break;
+                }
+              }
+            }
+
+            if (p.y > canvas.height + 14) particles[i] = makeFlake(false);
+            if (p.x < -14) p.x = canvas.width + 14;
+            if (p.x > canvas.width + 14) p.x = -14;
+
+            if (isRain) {
+              ctx.beginPath();
+              ctx.moveTo(p.x, p.y);
+              ctx.lineTo(p.x - 2.2, p.y + 13);
+              ctx.strokeStyle = 'rgba(170,215,255,' + p.alpha + ')';
+              ctx.lineWidth = 1.2;
+              ctx.stroke();
+            } else {
+              ctx.beginPath();
+              ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+              ctx.fillStyle = 'rgba(255,255,255,' + p.alpha + ')';
+              ctx.fill();
+            }
+          }
+
+          if (isSnow) {
+            surfaces.forEach(function (s) {
+              var amt = cardSnow.has(s.key) ? cardSnow.get(s.key) : 0.6;
+              drawCap(s, amt);
+              cardSnow.set(s.key, Math.min(1, amt + 0.0005));
+            });
+          }
+
+          for (var k = fallingCaps.length - 1; k >= 0; k--) {
+            var d = fallingCaps[k];
+            d.x += d.vx; d.y += d.vy; d.vy += 0.14; d.life -= 0.02;
+            if (d.life <= 0 || d.y > canvas.height + 10) { fallingCaps.splice(k, 1); continue; }
+            ctx.beginPath();
+            ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255,255,255,' + (0.7 * d.life) + ')';
+            ctx.fill();
+          }
+        } catch (e) {}
+        requestAnimationFrame(drawSnow);
+      }
+
+      window.addEventListener('scroll', function () {
+        var dy = Math.abs(window.scrollY - lastScrollY);
+        lastScrollY = window.scrollY;
+        if (dy > 38 && state.particlesMode === 'snow') window.shakeSnowOff();
+      }, { passive: true });
+
+      window.addEventListener('resize', resizeCanvas);
+
+      /* ======================================================================
+         11. Boot & Live Timer
+         ====================================================================== */
+      /* Сохранение заданий и целей на этом устройстве */
+      function saveData() {
+        try { localStorage.setItem('dnevnik', JSON.stringify({ hw: state.homework, goals: state.grades.map(function (g) { return g.goal || null; }) })); } catch (e) {}
+      }
+      function loadData() {
+        try {
+          var d = JSON.parse(localStorage.getItem('dnevnik'));
+          if (!d) return;
+          if (d.hw) state.homework = d.hw;
+          (d.goals || []).forEach(function (v, i) { if (v && state.grades[i]) state.grades[i].goal = v; });
+        } catch (e) {}
+      }
+
+      function boot() {
+        loadData();
+        document.addEventListener('click', function () { setTimeout(saveData, 0); }, true);
+        window.addEventListener('pagehide', saveData);
+        render();
+        initDockScrubbing();
+        initPullToRefresh();
+        initSheetDrag();
+
+        setInterval(function () {
+          if (state.timerSeconds > 0) state.timerSeconds--;
+          else { state.timerSeconds = 40 * 60; document.querySelectorAll('.snow-cap').forEach(function (c) { var r = c.getBoundingClientRect(); for (var x = r.left + 20; x < r.right - 20; x += 14) dropFlake(x, r.top + 12); }); }
+          var t = document.getElementById('hero-timer');
+          if (t && state.dayMode !== 'evening') {
+            t.textContent = formatTimer(state.dayMode === 'break' ? Math.min(state.timerSeconds, 599) : state.timerSeconds);
+          }
+          updateAmbient();
+        }, 1000);
+
+        try {
+          if (canvas && canvas.getContext) {
+            ctx = canvas.getContext('2d');
+            resizeCanvas();
+            initParticles();
+            requestAnimationFrame(drawSnow);
+          }
+        } catch (e) {}
+      }
+
+      window.addEventListener('diary:updated', function (e) {
+        var d = e.detail;
+        if (!d || typeof d !== 'object') return;
+        if (d.schedule) state.schedule = d.schedule;
+        if (d.grades) state.grades = d.grades;
+        if (d.homework) {
+          var doneMap = {};
+          state.homework.forEach(function (h) { doneMap[h.id] = h.done; });
+          state.homework = d.homework.map(function (h) {
+            return Object.assign({}, h, { done: doneMap[h.id] !== undefined ? doneMap[h.id] : !!h.done });
+          });
+        }
+        render();
+      });
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', boot);
+      } else {
+        boot();
+      }
+    })();
+  </script>
+<script>
+/* Аватарка из Telegram: берётся при запуске, в файле не хранится */
+(function () {
+  var tg = window.Telegram && window.Telegram.WebApp;
+  var user = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
+  if (!user || !/^https:\/\//.test(user.photo_url || '')) return;
+  function apply() {
+    document.querySelectorAll('.avatar:not([data-photo])').forEach(function (el) {
+      var img = new Image();
+      el.setAttribute('data-photo', '1');
+      img.onload = function () {
+        el.style.backgroundImage = 'url("' + img.src.replace(/"/g, '%22') + '")';
+        el.style.backgroundSize = 'cover';
+        el.style.backgroundPosition = 'center';
+        el.style.fontSize = '0';
+      };
+      img.src = user.photo_url;
+    });
+  }
+  new MutationObserver(apply).observe(document.body, { childList: true, subtree: true });
+  apply();
+})();
+</script>
+<style>
+/* Анимация новой оценки v2 */
+.gfx{position:absolute;inset:0;z-index:2;overflow:hidden;border-radius:inherit;background:#050505;cursor:pointer;isolation:isolate}
+.gfx{touch-action:none}
+.gfx.g3 .num span,.gfx.g4 .num span{animation:none}
+.gfx.g3 .pill,.gfx.g4 .pill{margin-top:14px}
+.gfx .subj{position:absolute;left:0;right:0;bottom:24px;color:#fff;text-align:center;font-size:21px;font-weight:800;text-shadow:0 2px 12px #000;animation:gfx-subj 2.9s .2s ease both;pointer-events:none}
+@keyframes gfx-subj{0%{opacity:0;transform:translateY(14px)}18%,82%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-10px)}}
+.gfx canvas{position:absolute;inset:0;width:100%;height:100%}
+.gfx .text{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#fff;text-align:center;padding:12px;transition:opacity .28s ease,transform .45s cubic-bezier(.5,0,.75,0)}
+.gfx.out .text{opacity:0;transform:scale(.6)}
+.gfx .num{position:relative;font-size:132px;font-weight:900;line-height:.95;animation:gfx-num .7s 3.55s cubic-bezier(.2,1.4,.35,1) both}
+.gfx .num span{display:block;text-shadow:0 10px 44px rgba(0,0,0,.4);animation:gfx-float 2.8s 1.3s ease-in-out infinite}
+.gfx.g2 .num{animation:gfx-drop .7s 3.55s cubic-bezier(.3,1.3,.5,1) both}
+.gfx .pill{padding:10px 22px;border-radius:999px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.22);font-size:14px;font-weight:700;white-space:pre;animation:gfx-up .8s 1.4s cubic-bezier(.16,1,.3,1) both}
+.gfx .pill b{display:inline-block;animation:gfx-letter .55s cubic-bezier(.2,1.2,.4,1) both}
+.gfx .note{font-size:13px;opacity:.9;animation:gfx-up .8s 1.85s cubic-bezier(.16,1,.3,1) both}
+.gfx .line{position:absolute;left:32%;right:32%;bottom:12px;height:3px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden}
+.gfx .line:after{content:"";position:absolute;inset:0;background:#fff;transform-origin:left;animation:gfx-line var(--dur) linear both}
+.gfx-ping{animation:gfx-ping .6s cubic-bezier(.2,1.4,.4,1)}
+.gfx-demo{display:flex;gap:8px;margin-top:12px}
+.gfx-demo button{flex:1;padding:10px;border-radius:999px;border:1px solid #777;background:transparent;color:#fff;font-size:15px;font-weight:700;cursor:pointer}
+@keyframes gfx-num{0%{opacity:0;transform:scale(1.35)}35%{opacity:1}100%{opacity:1;transform:none}}
+@keyframes gfx-drop{0%{opacity:0;transform:scale(1.15)}35%{opacity:1}100%{opacity:1;transform:none}}
+@keyframes gfx-float{50%{transform:translateY(-5px)}}
+@keyframes gfx-up{from{opacity:0;transform:translateY(20px)}}
+@keyframes gfx-letter{from{opacity:0;transform:translateY(10px) scale(.7)}}
+@keyframes gfx-line{from{transform:scaleX(0)}}
+@keyframes gfx-ping{40%{transform:scale(1.25)}}
+</style>
+<script>
+(function () {
+  // c: цвета свечения (видны без чёрно-белого фильтра), sparks: искры, rings: волны
+  var LOOK = {
+    5: { c: ['#2bff66', '#0a8f3c', '#b8ffd0'], note: 'Отлично!', sparks: 70, rings: 3, speed: 1.15, rays: .22 },
+    4: { c: ['#3b6bff', '#1730b8', '#7fc4ff'], note: 'Хорошая работа', sparks: 28, rings: 2, speed: .9, rays: .17 },
+    3: { c: ['#ff7a1a', '#9c2f00', '#ffc27a'], note: 'Можно исправить', sparks: 0, rings: 1, speed: .6, rays: .1 },
+    2: { c: ['#d5102f', '#5c0014', '#ff5a6e'], note: 'Ничего, исправим', sparks: 0, rings: 1, speed: .4, rays: .06 }
+  };
+  var DUR = 9200, queue = [], busy = false;
+  var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Свет рисуется заранее в картинки: без CSS-blur кадры не проседают
+  function glow(color) {
+    var s = document.createElement('canvas'); s.width = s.height = 256;
+    var x = s.getContext('2d'), g = x.createRadialGradient(128, 128, 0, 128, 128, 128);
+    g.addColorStop(0, color); g.addColorStop(.35, color + 'aa'); g.addColorStop(.7, color + '33'); g.addColorStop(1, color + '00');
+    x.fillStyle = g; x.fillRect(0, 0, 256, 256); return s;
+  }
+  function beams(color) {
+    var s = document.createElement('canvas'); s.width = s.height = 512;
+    var x = s.getContext('2d'); x.translate(256, 256);
+    for (var i = 0; i < 14; i++) {
+      var a = i / 14 * 6.283 + Math.sin(i * 7) * .12, w = .045 + .04 * Math.abs(Math.sin(i * 3));
+      var g = x.createRadialGradient(0, 0, 10, 0, 0, 256);
+      g.addColorStop(0, color + '00'); g.addColorStop(.2, color + '99'); g.addColorStop(1, color + '00');
+      x.fillStyle = g; x.beginPath(); [1.9, 1.3, .8, .4].forEach(function (k) { x.globalAlpha = .28; x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, 256, a - w * k, a + w * k); x.fill(); });
+    }
+    return s;
+  }
+
+  function scene(el, L, val, subject) {
+    var D = 2.4;
+    var cv = el.querySelector('canvas'), W = el.clientWidth, H = el.clientHeight, d = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = W * d; cv.height = H * d;
+    var x = cv.getContext('2d'); x.scale(d, d);
+    var g = L.c.map(glow), ray = beams(L.c[2]), cx = W / 2, num = el.querySelector('.num'), cy = num.offsetTop + num.offsetHeight / 2, R = Math.max(W, H);
+    var blobs = [0, 1, 2, 3, 4].map(function (i) { return { g: g[i % 3], p: i * 1.9, r: R * (.34 + .07 * (i % 3)), s: .5 + .17 * i }; });
+    var sparks = [], i;
+    for (i = 0; i < L.sparks; i++) {
+      var a = Math.random() * 6.283, v = 90 + Math.random() * 260;
+      sparks.push({ vx: Math.cos(a) * v, vy: Math.sin(a) * v * .75, r: .8 + Math.random() * 1.8, life: 1 + Math.random() * 1.6, p: Math.random() * 6 });
+    }
+    function sprite(img, px, py, w, h, alpha) { x.globalAlpha = Math.max(0, Math.min(1, alpha)); x.drawImage(img, px - w / 2, py - h / 2, w, h); }
+    var off = document.createElement('canvas'); off.width = W; off.height = H;
+    var o = off.getContext('2d'); o.font = '900 132px -apple-system, Inter, sans-serif'; o.textAlign = 'center'; o.textBaseline = 'middle'; o.fillText(val, cx, cy);
+    var px = o.getImageData(0, 0, W, H).data, dots = [];
+    for (var yy = 0; yy < H; yy += 4) for (var xx = 0; xx < W; xx += 4) {
+      if (px[(yy * W + xx) * 4 + 3] < 128) continue;
+      var an = Math.random() * 6.283, far = 20 + Math.random() * 80;
+      dots.push({ x: xx, y: yy, sx: cx + Math.cos(an) * far * 1.4, sy: cy + Math.sin(an) * far, d: Math.random() * .3, w: (Math.random() - .5) * 120 });
+    }
+    var cracks = [0, 1, 2, 3, 4, 5, 6].map(function (i) {
+      var a = i * .9 + Math.random() * .4, pts = [[cx, cy]], qx = cx, qy = cy;
+      for (var j = 0; j < 8; j++) { var b = a + (Math.random() - .5) * 1.1; qx += Math.cos(b) * R / 13; qy += Math.sin(b) * R / 13; pts.push([qx, qy]); }
+      return pts;
+    });
+    var fires = val === 5 ? [[.18, .3, 2.1], [.83, .24, 2.7], [.24, .7, 3.4], [.79, .66, 4.1]] : [], trail = [];
+    el.onpointermove = function (e) {
+      var b = el.getBoundingClientRect();
+      for (var i = 0; i < 3; i++) trail.push({ x: e.clientX - b.left, y: e.clientY - b.top, vx: (Math.random() - .5) * 70, vy: (Math.random() - .5) * 70, born: performance.now() });
+      if (trail.length > 120) trail.splice(0, trail.length - 120);
+    };
+    function dot(px, py, r, a) { x.globalAlpha = Math.max(0, Math.min(1, a)); x.beginPath(); x.arc(px, py, r, 0, 6.283); x.fill(); }
+    function extras(t, now) {
+      x.fillStyle = '#fff'; x.strokeStyle = '#fff';
+      if (t < 1.4) dots.forEach(function (p) {
+        var q = Math.max(0, Math.min(1, (t - p.d) / .85)), e = q < .5 ? 4 * q * q * q : 1 - Math.pow(-2 * q + 2, 3) / 2, sw = Math.sin(e * 3.1416) * p.w;
+        dot(p.sx + (p.x - p.sx) * e + sw, p.sy + (p.y - p.sy) * e - sw * .5, 1.7, t < 1.15 ? .35 + .65 * e : (1.4 - t) * 4);
+      });
+      if (t > 1.15 && t < 1.7) sprite(g[2], cx, cy, R * 2 * (t - .9), R * 2 * (t - .9), (1.7 - t) * 1.8);
+      if (val >= 4) for (var c = 0; c < (val === 5 ? 3 : 2); c++) for (var j = 0; j < 22; j++) {
+        var q = t * 2.1 + c * 6.283 / (val === 5 ? 3 : 2) - j * .055;
+        if (t > 1.3) dot(cx + Math.cos(q) * W * .36, cy + Math.sin(q) * H * .17 + Math.cos(q) * 18, 2.8 * (1 - j / 22), (1 - j / 22) * Math.min(1, t - 1.3) * (Math.sin(q) > 0 ? 1 : .35));
+      }
+      fires.forEach(function (f) {
+        var a = t - f[2];
+        if (a < 0 || a > 1.1) return;
+        for (var i = 0; i < 26; i++) {
+          var an = i / 26 * 6.283, d = (1 - Math.exp(-3.5 * a)) * (i % 2 ? 58 : 36), fx = f[0] * W + Math.cos(an) * d, fy = f[1] * H + Math.sin(an) * d + 30 * a * a;
+          dot(fx, fy, 1.6, 1 - a / 1.1); dot(fx - Math.cos(an) * 6, fy - Math.sin(an) * 6, 1, (1 - a / 1.1) * .4);
+        }
+      });
+      if (val === 2 && t > 1.2 && t < 5) {
+        var grow = Math.min(1, (t - 1.2) / .25), heal = Math.max(0, Math.min(1, (t - 3) / 1.6));
+        x.lineWidth = 1.5; x.globalAlpha = .75 * (1 - heal);
+        cracks.forEach(function (pts) {
+          x.beginPath(); x.moveTo(cx, cy);
+          for (var i = 1; i < pts.length * grow * (1 - heal); i++) x.lineTo(pts[i][0], pts[i][1]);
+          x.stroke();
+        });
+      }
+      trail.forEach(function (p) {
+        var a = (now - p.born) / 1000;
+        if (a < .8) dot(p.x + p.vx * a, p.y + p.vy * a + 40 * a * a, 2.2 * (1 - a), 1 - a / .8);
+      });
+    }
+    var confetti = [], drops = [], i2;
+    for (i2 = 0; i2 < 60; i2++) confetti.push({ x: Math.random() * W, d: 1.8 + Math.random() * 2.2, v: 55 + Math.random() * 70, p: Math.random() * 6, w: 3 + Math.random() * 4 });
+    for (i2 = 0; i2 < 70; i2++) drops.push({ x: Math.random() * (W + 60), y: Math.random(), v: 1 + Math.random() * .8 });
+    function part(t, a, b) { var q = Math.max(0, Math.min(1, (t - a) / (b - a))); return q * q * (3 - 2 * q); }
+    function path(pts, k) {
+      var n = (pts.length - 1) * k;
+      if (n <= 0) return;
+      x.beginPath(); x.moveTo(pts[0][0], pts[0][1]);
+      for (var i = 1; i <= Math.ceil(n); i++) {
+        var f = Math.min(1, n - i + 1), a = pts[i - 1], b = pts[i];
+        x.lineTo(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f);
+      }
+      x.stroke();
+    }
+    function story(t) {
+      var out = 1 - part(t, 6.6, 7.2), i, k;
+      x.fillStyle = '#fff'; x.strokeStyle = '#fff'; x.lineCap = 'round'; x.lineJoin = 'round';
+      if (val === 5) {
+        // праздничное конфетти
+        confetti.forEach(function (c) {
+          var a = t - c.d;
+          if (a < 0) return;
+          x.save(); x.translate(c.x + Math.sin(a * 3 + c.p) * 14, -10 + a * c.v); x.rotate(a * 4 + c.p);
+          x.globalAlpha = .85 * out; x.fillRect(-c.w / 2, -1.5 * Math.abs(Math.cos(a * 6 + c.p)) - .5, c.w, 3 * Math.abs(Math.cos(a * 6 + c.p)) + 1);
+          x.restore();
+        });
+      } else if (val === 4) {
+        // четыре деления из пяти, пятое мигает: до пятёрки один шаг
+        var open4 = part(t, 1.3, 2);
+        x.lineWidth = 1; x.globalAlpha = .35 * open4 * out; x.beginPath(); x.arc(cx, cy, 66 + 9 * open4, 0, 6.283); x.stroke();
+        x.lineWidth = 6;
+        for (i = 0; i < 5; i++) {
+          var from = -1.5708 + i * 1.2566 + .08, fill = part(t, 1.8 + i * .4, 2.2 + i * .4);
+          x.globalAlpha = .2 * open4 * out; x.beginPath(); x.arc(cx, cy, 66, from, from + 1.096); x.stroke();
+          if (!fill) continue;
+          x.globalAlpha = (i < 4 ? 1 : .3 + .3 * (1 + Math.sin(t * 5))) * out;
+          x.beginPath(); x.arc(cx, cy, 66, from, from + 1.096 * fill); x.stroke();
+          if (fill < 1) dot(cx + Math.cos(from + 1.096 * fill) * 66, cy + Math.sin(from + 1.096 * fill) * 66, 6, 1);
+        }
+        if (t > 4) dot(cx + Math.cos(t * 2 - 1.5708) * 75, cy + Math.sin(t * 2 - 1.5708) * 75, 3, part(t, 4, 4.5) * out);
+        for (i = 0; i < 18; i++) {
+          k = ((t * .28 + i * .137) % 1);
+          dot((i * 71) % W + Math.sin(t * 2 + i) * 8, H - k * H, 2 + (i % 3), part(t, 1.3, 2) * (1 - k) * .7 * out);
+        }
+      } else {
+        // дождь: у тройки проясняется, у двойки потом вырастает росток
+        var rain = part(t, 1.2, 1.8) * (1 - part(t, 3.2, 4.8));
+        x.lineWidth = 1.3;
+        drops.forEach(function (d, n) {
+          if (val === 3 && n % 2) return;
+          var y = ((d.y + t * d.v * 1.3) % 1) * (H + 30) - 20, px = d.x - y * .18;
+          x.globalAlpha = .55 * rain; x.beginPath(); x.moveTo(px, y); x.lineTo(px - 3, y + 14); x.stroke();
+        });
+      }
+      if (val === 3) {
+        var rise = part(t, 3.3, 4.9);
+        if (rise) {
+          var pulse = 1 + .04 * Math.sin(t * 3);
+          sprite(g[2], cx, cy, 250 * rise * pulse, 250 * rise * pulse, .45 * out);
+          x.lineWidth = 2; x.globalAlpha = .7 * rise * out;
+          x.beginPath(); x.arc(cx, cy, 62, -1.5708, -1.5708 + 6.283 * part(t, 3.3, 4.6)); x.stroke();
+          x.lineWidth = 3;
+          for (i = 0; i < 16; i++) {
+            var a = i / 16 * 6.283 + (t - 3.3) * .25, grow3 = part(t, 3.7 + i * .04, 4.3 + i * .04), r2 = 70 + grow3 * ((i % 2 ? 9 : 18) + Math.sin(t * 3 + i) * 2);
+            if (!grow3) continue;
+            x.globalAlpha = .9 * grow3 * out;
+            x.beginPath(); x.moveTo(cx + Math.cos(a) * 70, cy + Math.sin(a) * 70); x.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2); x.stroke();
+          }
+        }
+      }
+      if (val === 2) {
+        [W * .17, W * .83].forEach(function (bx, side) {
+          var dir = side ? -1 : 1, grow = part(t, 3.6 + side * .3, 5.2 + side * .3), sway = Math.sin(t * 2 + side) * 3;
+          if (!grow) return;
+          var stem = [[bx, H], [bx + 3 * dir, H - 30], [bx - 2 * dir, H - 60], [bx + 6 * dir + sway, H - 92]];
+          x.globalAlpha = out; x.lineWidth = 3; path(stem, grow);
+          [[2, -1], [2, 1], [3, -1], [3, 1]].forEach(function (l, n) {
+            var a = part(t, 4.4 + n * .25, 5.1 + n * .25), at = stem[l[0]];
+            if (!a) return;
+            x.save(); x.translate(at[0], at[1]); x.rotate(l[1] * .7 - 1.5708); x.globalAlpha = .9 * out;
+            x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(12 * a, -10 * a, 25 * a, 0); x.quadraticCurveTo(12 * a, 10 * a, 0, 0); x.fill(); x.restore();
+          });
+        });
+      }
+    }
+    function ring(px, py, r, k) { if (k > 0) { x.beginPath(); x.arc(px, py, r, -1.5708, -1.5708 + 6.283 * k); x.stroke(); } }
+    function line(a, k) { path(a, k); }
+    // Рисунок предмета: прорисовывается линиями, затем рассыпается в оценку
+    function topic(t) {
+      var fade = 1 - part(t, 2.45, 2.9), i, j, k, pts;
+      if (!fade) return;
+      var zoom = .94 + .06 * part(t, 0, 2.4) + .5 * (1 - fade);
+      x.save(); x.translate(cx, H * .43); x.scale(zoom * Math.min(1, H / 250), zoom * Math.min(1, H / 250)); x.rotate((1 - fade) * .25);
+      x.strokeStyle = '#fff'; x.fillStyle = '#fff'; x.lineCap = 'round'; x.lineJoin = 'round';
+      function pen(w, a) { x.lineWidth = w; x.globalAlpha = a * fade; }
+      if (subject === 'Алгебра') {
+        pen(1, .25);
+        for (i = -5; i <= 5; i++) { line([[i * 26, -76], [i * 26, 76]], part(t, .1 + (i + 5) * .03, .8 + (i + 5) * .03)); if (Math.abs(i) < 3) line([[-135, i * 30], [135, i * 30]], part(t, .2, 1)); }
+        pen(2.5, 1); k = part(t, .3, .9);
+        line([[-130, 30], [130, 30]], k); line([[0, 76], [0, -76]], k);
+        if (k === 1) { line([[122, 25], [130, 30], [122, 35]], 1); line([[-5, -68], [0, -76], [5, -68]], 1); }
+        for (i = -4; i <= 4; i++) line([[i * 26, 26], [i * 26, 34]], part(t, .9 + Math.abs(i) * .05, 1.1 + Math.abs(i) * .05));
+        pen(3.5, 1); pts = []; for (i = -40; i <= 40; i++) pts.push([i * 2.2, 58 - i * i * .078]); line(pts, part(t, .7, 1.8));
+        pen(1.8, .7); pts = []; for (i = -60; i <= 60; i++) pts.push([i * 2.2, 30 - Math.sin(i / 9) * 26]); line(pts, part(t, 1, 2));
+        if (t > 1.2) { j = Math.sin(t * 2.6) * 34; pen(1.5, 1); dot(j * 2.2, 58 - j * j * .078, 5, fade); ring(j * 2.2, 58 - j * j * .078, 10 + Math.sin(t * 9) * 2, 1); }
+        pen(2, .9); line([[-118, -28], [-70, -28], [-70, -70], [-118, -28]], part(t, 1, 1.8)); ring(92, -46, 24, part(t, 1.2, 2)); line([[92, -46], [92 + Math.cos(t * 2) * 24, -46 + Math.sin(t * 2) * 24]], part(t, 1.6, 2));
+      } else if (subject === 'Физика') {
+        pen(2.5, .95);
+        for (i = 0; i < 3; i++) {
+          var rot = i * 1.0472;
+          k = part(t, .2 + i * .25, 1.2 + i * .25);
+          if (k) { pen(2.2, .9); x.beginPath(); x.ellipse(0, 0, 92, 32, rot, 0, 6.283 * k); x.stroke(); }
+          if (t > 1) for (j = 0; j < 10; j++) {
+            var q = t * (3 + i * .5) + i * 2 - j * .09, ex = Math.cos(q) * 92, ey = Math.sin(q) * 32;
+            dot(ex * Math.cos(rot) - ey * Math.sin(rot), ex * Math.sin(rot) + ey * Math.cos(rot), 4.5 * (1 - j / 10), (1 - j / 10) * fade);
+          }
+        }
+        for (i = 0; i < 7; i++) { var an = i * .9 + t * 1.5; dot(i ? Math.cos(an) * 9 : 0, i ? Math.sin(an) * 9 : 0, 7 * part(t, .1 + i * .05, .5 + i * .05), (i % 2 ? .6 : 1) * fade); }
+        for (i = 0; i < 3; i++) { k = (t * .7 + i / 3) % 1; pen(1.2, (1 - k) * .6); ring(0, 0, 20 + k * 90, part(t, .8, 1)); }
+        [-128, 128].forEach(function (px, n) {
+          var sw = Math.sin(t * 3 + n * 3.14) * .5; pen(1.8, .8);
+          line([[px - 14, -62], [px + 14, -62]], part(t, .6, 1)); line([[px, -62], [px + Math.sin(sw) * 70, -62 + Math.cos(sw) * 70]], part(t, 1, 1.5));
+          if (t > 1.5) dot(px + Math.sin(sw) * 70, -62 + Math.cos(sw) * 70, 8, fade);
+        });
+      } else if (subject === 'История') {
+        pen(2.5, 1);
+        for (i = 0; i < 3; i++) line([[-92 - i * 9, 48 + i * 9], [92 + i * 9, 48 + i * 9]], part(t, .1 + i * .1, .7 + i * .1));
+        for (i = 0; i < 5; i++) {
+          var px = -68 + i * 34; k = part(t, .5 + i * .14, 1.2 + i * .14);
+          pen(2.5, 1); line([[px - 9, 46], [px - 9, -20]], k); line([[px + 9, 46], [px + 9, -20]], k); line([[px - 13, -20], [px + 13, -20]], part(t, 1.1 + i * .14, 1.4 + i * .14));
+          pen(1, .6); line([[px - 3, 42], [px - 3, -16]], k); line([[px + 3, 42], [px + 3, -16]], k);
+        }
+        pen(2.5, 1); line([[-88, -26], [88, -26], [88, -34], [-88, -34], [-88, -26]], part(t, 1.2, 1.8)); line([[-92, -34], [0, -76], [92, -34]], part(t, 1.5, 2.1)); ring(0, -50, 9, part(t, 1.8, 2.3));
+        pen(2, .9); k = part(t, .8, 1.5); line([[-142, -10], [-114, -10], [-142, 38], [-114, 38], [-142, -10]], k); line([[-148, -10], [-108, -10]], k); line([[-148, 38], [-108, 38]], k);
+        for (i = 0; i < 9; i++) if (t > 1.3) { j = (t * 1.6 + i / 9) % 1; dot(-128 + Math.sin(i) * 2, 14 + j * 21, 1.6, fade); }
+        pen(2, .9); ring(128, 14, 24, part(t, 1, 1.8)); ring(128, 14, 17, part(t, 1.2, 2)); line([[128, 14], [128 + Math.sin(t * 2) * 15, 14 - Math.cos(t * 2) * 15]], part(t, 1.6, 2));
+      } else {
+        pen(2.5, 1); k = part(t, .1, 1);
+        [-1, 1].forEach(function (d) {
+          line([[0, -38], [d * 32, -50], [d * 76, -50], [d * 114, -40], [d * 114, 52], [d * 76, 42], [d * 32, 42], [0, 54]], k);
+          line([[d * 114, -32], [d * 123, -29], [d * 123, 62], [d * 76, 52], [d * 32, 52], [0, 62]], part(t, .4, 1.3));
+        });
+        line([[0, -38], [0, 54]], part(t, .3, .8));
+        var tip = null;
+        for (i = 0; i < 10; i++) {
+          var side = i < 5 ? -1 : 1, row = i % 5, x0 = side < 0 ? -102 : 14, y0 = -30 + row * 15; k = part(t, .8 + i * .15, .95 + i * .15);
+          pts = []; for (j = 0; j <= 30; j++) pts.push([x0 + j * 2.9, y0 + Math.sin(j * 1.7 + i) * 2.5]);
+          pen(1.6, .85); line(pts, k); if (k > 0 && k < 1) tip = pts[Math.round(k * 30)];
+        }
+        if (!tip) tip = [101 + Math.sin(t * 5) * 4, 30];
+        if (t > .7) {
+          x.save(); x.translate(tip[0], tip[1]); x.rotate(.65); pen(2, 1);
+          line([[0, 0], [0, -74]], 1); x.beginPath(); x.moveTo(0, -18); x.quadraticCurveTo(-20, -48, 0, -82); x.quadraticCurveTo(22, -50, 0, -18); x.stroke();
+          for (i = 0; i < 5; i++) { line([[0, -30 - i * 9], [-10, -40 - i * 9]], 1); line([[0, -30 - i * 9], [10, -40 - i * 9]], 1); }
+          x.restore();
+        }
+      }
+      for (i = 0; i < 22; i++) { var oa = i * .2856 + t * .4; dot(Math.cos(oa) * (158 + (i % 3) * 8), Math.sin(oa) * (80 + (i % 2) * 6), 1.3, part(t, .3, 1.2) * (.3 + .4 * Math.abs(Math.sin(t * 3 + i))) * fade); }
+      x.restore(); x.globalAlpha = 1;
+    }
+    var start = null;
+    function frame(now) {
+      if (!el.isConnected) return;
+      if (start === null) start = now;
+      var t = calm ? D + 5.8 : (now - start) / 1000, k = 1 - Math.pow(1 - Math.min(t / 1.1, 1), 3), beat = 1 + .05 * Math.sin(t * 8.7) * L.speed;
+      x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.fillStyle = '#050505'; x.fillRect(0, 0, W, H);
+      x.globalCompositeOperation = 'lighter';
+      sprite(g[1], cx, cy, R * 1.9 * k * beat, R * 1.5 * k * beat, 1);
+      blobs.forEach(function (b, n) {
+        var q = t * b.s * L.speed + b.p;
+        x.save();
+        x.translate(cx + Math.cos(q) * W * .34 * k, cy + Math.sin(q * 1.37) * H * .28 * k);
+        x.rotate(q * .6);
+        sprite(b.g, 0, 0, b.r * 2 * k * (1.25 + .3 * Math.sin(q * 2)), b.r * 1.5 * k, n === 2 ? .3 : .42);
+        x.restore();
+      });
+      [1, -.7].forEach(function (dir, n) {
+        x.save(); x.translate(cx, cy); x.rotate(t * .22 * dir);
+        sprite(ray, 0, 0, R * 2.1 * k * beat, R * 2.1 * k * beat, L.rays * (n ? .6 : 1));
+        x.restore();
+      });
+      for (var r = 0; r < L.rings; r++) {
+        var rt = (t - D - 1.15 - r * .24) / 1.3;
+        if (rt <= 0 || rt >= 1) continue;
+        x.globalAlpha = (1 - rt) * (1 - rt) * .8; x.strokeStyle = '#fff'; x.lineWidth = 1 + 7 * (1 - rt);
+        x.beginPath(); x.arc(cx, cy, 20 + (1 - Math.pow(1 - rt, 3)) * R * .75, 0, 6.283); x.stroke();
+      }
+      x.fillStyle = '#fff';
+      sparks.forEach(function (s) {
+        var st = t - D - 1.15;
+        if (st <= 0 || st > s.life) return;
+        var drag = (1 - Math.exp(-2.6 * st)) / 2.6, px = cx + s.vx * drag, py = cy + s.vy * drag + 28 * st * st;
+        x.globalAlpha = (1 - st / s.life) * (.65 + .35 * Math.sin(st * 14 + s.p));
+        x.beginPath(); x.arc(px, py, s.r, 0, 6.283); x.fill();
+      });
+      x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+      var sh = x.createLinearGradient(0, H * .42, 0, H);
+      sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.72)');
+      x.fillStyle = sh; x.fillRect(0, 0, W, H);
+      x.globalCompositeOperation = 'lighter';
+      if (!calm) { topic(t); if (t > D) { extras(t - D, now); story(t - D); } }
+      else story(5.8);
+      x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+      if (!calm) requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function center(node, box) {
+    if (!node) return (box.width / 2) + 'px ' + (box.height / 2) + 'px';
+    var r = node.getBoundingClientRect();
+    return (r.left + r.width / 2 - box.left) + 'px ' + (r.top + r.height / 2 - box.top) + 'px';
+  }
+  function reveal(el, from, to, ms, easing) {
+    if (!el.animate || calm) return;
+    el.animate([{ clipPath: from, webkitClipPath: from }, { clipPath: to, webkitClipPath: to }], { duration: ms, easing: easing, fill: 'forwards' });
+  }
+
+  function next() {
+    var item = queue.shift(), hero = item && document.querySelector('.glass-hero');
+    if (!hero) { busy = false; queue = []; return; }
+    busy = true;
+    var L = LOOK[item.val], el = document.createElement('div');
+    el.className = 'gfx g' + item.val;
+    el.setAttribute('role', 'status');
+    el.style.setProperty('--dur', DUR + 'ms');
+    el.innerHTML = '<canvas></canvas><div class="text"><div class="num"><span>' + item.val + '</span></div></div><div class="subj"></div><div class="line"></div>';
+    el.querySelector('.subj').textContent = item.subject;
+    var from = center(hero.querySelector('.gfx-demo'), hero.getBoundingClientRect());
+    hero.appendChild(el);
+    reveal(el, 'circle(0px at ' + from + ')', 'circle(150% at ' + from + ')', 800, 'cubic-bezier(.65,0,.25,1)');
+    scene(el, L, item.val, item.subject);
+    try { window.Telegram.WebApp.HapticFeedback.notificationOccurred(item.val >= 4 ? 'success' : 'warning'); } catch (e) {}
+
+    var closed = false, timer = setTimeout(close, DUR);
+    function close() {
+      if (closed) return;
+      closed = true; clearTimeout(timer);
+      var pill = hero.querySelector('.avg-pill'), to = center(pill, hero.getBoundingClientRect());
+      el.classList.add('out');
+      if (pill && el.animate && !calm) {
+        var hb = hero.getBoundingClientRect(), pb = pill.getBoundingClientRect();
+        for (var i = 0; i < 14; i++) {
+          var m = document.createElement('i');
+          m.style.cssText = 'position:absolute;z-index:4;left:0;top:0;width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 12px #fff;pointer-events:none;opacity:0';
+          hero.appendChild(m);
+          var x0 = hb.width / 2, y0 = hb.height * .5, x1 = pb.left - hb.left + pb.width / 2, y1 = pb.top - hb.top + pb.height / 2;
+          m.animate([
+            { transform: 'translate(' + x0 + 'px,' + y0 + 'px) scale(1.6)', opacity: 1 },
+            { transform: 'translate(' + (x0 + (i - 7) * 14) + 'px,' + (y0 + 40 - i * 3) + 'px) scale(1)', opacity: 1, offset: .4 },
+            { transform: 'translate(' + x1 + 'px,' + y1 + 'px) scale(.2)', opacity: .8 }
+          ], { duration: 750, delay: i * 14, easing: 'cubic-bezier(.6,0,.35,1)' }).onfinish = (function (n) { return function () { n.remove(); }; })(m);
+        }
+      }
+      reveal(el, 'circle(150% at ' + to + ')', 'circle(0px at ' + to + ')', 700, 'cubic-bezier(.7,0,.2,1)');
+      setTimeout(function () {
+        el.remove();
+        if (pill) { pill.classList.add('gfx-ping'); setTimeout(function () { pill.classList.remove('gfx-ping'); }, 600); }
+        setTimeout(next, 350);
+      }, calm ? 0 : 950);
+    }
+    var down = null;
+    el.onpointerdown = function (e) { down = [e.clientX, e.clientY]; };
+    el.onclick = function (e) { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 10) close(); };
+  }
+
+  // Вызывайте из кода, когда приходит новая оценка: showGrade(5, 'Алгебра')
+  window.showGrade = function (val, subject) {
+    if (!LOOK[val]) return;
+    queue.push({ val: val, subject: subject || '' });
+    if (busy) return;
+    if (!document.querySelector('.glass-hero .segmented')) window.switchTab('diary');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    next();
+  };
+
+
+})();
+</script>
+<script>
+/* ==========================================================================
+   Интеграция с FastAPI-парсером «Моя школа» (без изменения дизайна и CSS)
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  var API_BASE = ''; // Если фронт и бэк на разных доменах, укажи https://твой-домен.ru
+  var CACHE_KEY = 'dnevnik_api_cache_v1';
+  var LAST_MARKS_KEY = 'dnevnik_last_marks_v1';
+
+  function getInitData() {
+    try {
+      return (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData) || '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function showAuthExpiredSheet() {
+    var overlay = document.getElementById('sheet-overlay');
+    var body = document.getElementById('sheet-body');
+    if (!overlay || !body) return;
+    body.innerHTML =
+      '<div class="sheet-topbar">' +
+        '<div class="sheet-title">Сессия истекла</div>' +
+        '<button class="glass-circle-btn" onclick="closeSheet()" aria-label="Закрыть">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M18 6L6 18M6 6l12 12"/></svg>' +
+        '</button>' +
+      '</div>' +
+      '<div class="glass-card" style="padding:16px;margin-bottom:16px;font-size:14px;line-height:1.5;color:var(--text-dim)">' +
+        'Нужно заново подтвердить вход в ГИС «Моя школа», чтобы парсер мог обновлять расписание и оценки.' +
+      '</div>' +
+      '<button class="primary-btn" onclick="window.location.href=\'' + API_BASE + '/auth/login\'">Войти через Госуслуги</button>';
+    document.body.classList.add('modal-open');
+    overlay.classList.add('open');
+  }
+
+  function checkNewGradesAndAnimate(grades) {
+    if (!Array.isArray(grades) || typeof window.showGrade !== 'function') return;
+    var prev = {};
+    try { prev = JSON.parse(localStorage.getItem(LAST_MARKS_KEY) || '{}'); } catch (e) {}
+    var hasPrev = Object.keys(prev).length > 0;
+    var nextSnapshot = {};
+
+    grades.forEach(function (g) {
+      var list = Array.isArray(g.marks) ? g.marks : [];
+      nextSnapshot[g.subject] = list.length;
+
+      if (hasPrev && list.length > (prev[g.subject] || 0)) {
+        var addedCount = list.length - (prev[g.subject] || 0);
+        var newMarks = list.slice(-addedCount);
+        newMarks.forEach(function (m) {
+          var val = typeof m === 'object' ? m.v : m;
+          window.showGrade(val, g.subject);
+        });
+      }
+    });
+
+    try { localStorage.setItem(LAST_MARKS_KEY, JSON.stringify(nextSnapshot)); } catch (e) {}
+  }
+
+  function applyServerData(data) {
+    if (!data || typeof data !== 'object') return;
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify(data)); } catch (e) {}
+    if (data.grades) {
+      checkNewGradesAndAnimate(data.grades);
+    }
+    window.__DIARY_DATA__ = data;
+    window.dispatchEvent(new CustomEvent('diary:updated', { detail: data }));
+  }
+
+  window.syncDiary = async function (showPill) {
+    var ptr = document.getElementById('ptr-pill');
+    var ptrText = document.getElementById('ptr-text');
+    if (showPill && ptr) {
+      if (ptrText) ptrText.textContent = 'Синхронизация с Моей школой…';
+      ptr.classList.add('show');
+      ptr.style.transform = 'translate(-50%, 14px)';
+    }
+
+    try {
+      var res = await fetch(API_BASE + '/api/diary', {
+        method: 'GET',
+        headers: {
+          'Accept': 'application/json',
+          'X-Telegram-Init-Data': getInitData()
+        }
+      });
+
+      if (res.status === 401) {
+        showAuthExpiredSheet();
+        return;
+      }
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+
+      var json = await res.json();
+      applyServerData(json);
+
+      if (ptrText) ptrText.textContent = 'Обновлено';
+    } catch (err) {
+      console.warn('[Diary API] Оффлайн или сервер недоступен, остаёмся на локальных данных:', err);
+      if (ptrText) ptrText.textContent = 'Локальные данные';
+    } finally {
+      if (showPill && ptr) {
+        setTimeout(function () {
+          ptr.classList.remove('show');
+          ptr.style.transform = 'translate(-50%, -70px)';
+        }, 700);
+      }
+    }
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () { window.syncDiary(false); });
+  } else {
+    window.syncDiary(false);
+  }
+})();
+</script>
+</body>
+</html>
