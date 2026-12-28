@@ -447,14 +447,47 @@
         'Биология': { svg: '<path d="M11 20A7 7 0 0 1 4 13C4 7 12 3 20 4c1 8-3 16-9 16z" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M4 20l10-10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>' },
         'Русский язык': { svg: '<path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" fill="none"/>' },
         'Физкультура': { svg: '<circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M4.5 9.5h15M4.5 14.5h15M12 3v18" stroke="currentColor" stroke-width="1.4"/>' },
-        'Информатика': { svg: '<polyline points="8 7 3 12 8 17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/><polyline points="16 7 21 12 16 17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>' }
+        'Информатика': { svg: '<polyline points="8 7 3 12 8 17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/><polyline points="16 7 21 12 16 17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>' },
+        'Геометрия': { svg: '<polygon points="12 4 20 19 4 19" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" fill="none"/><path d="M12 4v15" stroke="currentColor" stroke-width="1.3" stroke-dasharray="2 2"/>' },
+        'Вероятность': { svg: '<path d="M4 19V5M4 19h16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M7 16c2.5 0 2.5-8 5-8s2.5 8 5 8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none"/>' },
+        'Химия': { svg: '<path d="M9 3h6M10 3v6L5.5 17.5A2 2 0 0 0 7.3 20h9.4a2 2 0 0 0 1.8-2.5L14 9V3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M8 14.5h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>' },
+        'Литература': { svg: '<path d="M3 6.5A2.5 2.5 0 0 1 5.5 4H11v15H5.5A2.5 2.5 0 0 0 3 21V6.5zM21 6.5A2.5 2.5 0 0 0 18.5 4H13v15h5.5a2.5 2.5 0 0 1 2.5 2V6.5z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" fill="none"/>' },
+        'География': { svg: '<circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.7" fill="none"/><path d="M8.5 7l2 3-1 2.5 3 2 2-1 2.5 1M12 3.5a8.5 8.5 0 0 1 5 14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>' },
+        'Обществознание': { svg: '<path d="M12 3v17M7 20h10M4 7h16M6 7l-2.5 5a3 3 0 0 0 5 0L6 7zM18 7l-2.5 5a3 3 0 0 0 5 0L18 7z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>' },
+        'ОБЗР': { svg: '<path d="M12 3l7.5 3.2V12c0 4.5-3.2 7.8-7.5 8.8-4.3-1-7.5-4.3-7.5-8.8V6.2L12 3z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" fill="none"/><path d="M9.2 12l2 2 3.8-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>' },
+        'Технология': { svg: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.2-3.2a5.5 5.5 0 0 1-7.2 7.2l-6.4 6.4a2 2 0 0 1-2.8-2.8l6.4-6.4a5.5 5.5 0 0 1 7.2-7.2l-3.4 3z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" fill="none"/>' },
+        'Музыка': { svg: '<path d="M9 17.5V5l11-2v12.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="6.5" cy="17.5" r="2.5" stroke="currentColor" stroke-width="1.7" fill="none"/><circle cx="17.5" cy="15.5" r="2.5" stroke="currentColor" stroke-width="1.7" fill="none"/>' },
+        'ИЗО': { svg: '<path d="M12 3.5a8.5 8.5 0 1 0 0 17 2.2 2.2 0 0 0 1.8-3.6c-.5-.6-.2-1.6.6-1.8h1.8a4.2 4.2 0 0 0 4.3-4.2c0-4.1-3.8-7.4-8.5-7.4z" stroke="currentColor" stroke-width="1.6" fill="none"/><circle cx="8.5" cy="10" r="1" fill="currentColor"/><circle cx="12" cy="7.8" r="1" fill="currentColor"/><circle cx="15.5" cy="10" r="1" fill="currentColor"/>' },
+        'Проект': { svg: '<path d="M9 18h6M10 21h4M12 3.5a5.5 5.5 0 0 0-3.2 10c.5.4.9 1.1.9 1.8V16h4.6v-.7c0-.7.4-1.4.9-1.8A5.5 5.5 0 0 0 12 3.5z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>' },
+        'Черчение': { svg: '<path d="M4 20L19 5l1 1L5 21H4v-1z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" fill="none"/><path d="M14 6l4 4" stroke="currentColor" stroke-width="1.5"/>' }
       };
       var CHEVRON_SVG = '<span class="chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></span>';
       var CLOSE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M18 6L6 18M6 6l12 12"/></svg>';
       var CHECK_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5L20 7"/></svg>';
 
       function iconHTML(name) {
-        var key = /англ|иностр/i.test(name) ? 'Англ. яз.' : /геометр|матем|алгебр/i.test(name) ? 'Алгебра' : /истор/i.test(name) ? 'История' : name;
+        var n = String(name || '');
+        var key =
+          /англ|иностр|немец|франц|китай/i.test(n) ? 'Англ. яз.' :
+          /геометр/i.test(n) ? 'Геометрия' :
+          /вероятн|статист/i.test(n) ? 'Вероятность' :
+          /алгебр|матем/i.test(n) ? 'Алгебра' :
+          /физик|астрон/i.test(n) ? 'Физика' :
+          /хими/i.test(n) ? 'Химия' :
+          /биолог/i.test(n) ? 'Биология' :
+          /географ/i.test(n) ? 'География' :
+          /обществ|право|эконом/i.test(n) ? 'Обществознание' :
+          /истор/i.test(n) ? 'История' :
+          /литерат|чтени/i.test(n) ? 'Литература' :
+          /русск|родн/i.test(n) ? 'Русский язык' :
+          /физк|физическ|спорт/i.test(n) ? 'Физкультура' :
+          /информ|икт|програм/i.test(n) ? 'Информатика' :
+          /обзр|обж|безопасн/i.test(n) ? 'ОБЗР' :
+          /технолог|труд/i.test(n) ? 'Технология' :
+          /музык/i.test(n) ? 'Музыка' :
+          /изо|рисован|мхк|искусств/i.test(n) ? 'ИЗО' :
+          /черчен|инженерн/i.test(n) ? 'Черчение' :
+          /проект|разговор|классн/i.test(n) ? 'Проект' : n;
         var m = SUBJECTS[key] || { svg: '<circle cx="12" cy="12" r="5" stroke="currentColor" stroke-width="1.8" fill="none"/>' };
         return '<div class="subj-icon" style="background:rgba(255,255,255,0.1);border-color:rgba(255,255,255,0.18);color:#fff">' +
           '<svg width="17" height="17" viewBox="0 0 24 24" fill="none">' + m.svg + '</svg></div>';
@@ -475,7 +508,7 @@
       var state = {
         activeTab: 'diary', shownTab: 'diary', pendingRender: false, heroView: 'today', dayMode: 'evening', selectedDay: 'ПН', particlesMode: 'snow',
         timerSeconds: 0, lessonTotal: 2400, sliderIndex: 0, calcSubjectIdx: 0, calcWeight: 1, calcVirtual: [], activeSheet: null,
-        status: 'loading', error: '', notice: '', demo: false, hwArchiveOpen: false,
+        status: 'loading', error: '', notice: '', demo: false, hwArchiveOpen: false, hwFilter: 'all',
         schedule: {}, homework: [], grades: [], stats: {}, skips: { total: 0, excused: 0, unexcused: 0 }, weather: null,
         done: {}, goals: {}, local: [], notes: {}, info: { mode: 'evening', left: 0, total: 2400 }
       };
@@ -768,6 +801,19 @@
 
       window.setHeroView = function (v) { state.heroView = v; haptic('select'); render(); };
       window.toggleHwArchive = function () { state.hwArchiveOpen = !state.hwArchiveOpen; haptic('select'); render(); };
+      window.setHwFilter = function (f) { state.hwFilter = f; haptic('select'); render(); };
+      function matchHwFilter(h) {
+        if (state.hwFilter === 'all') return true;
+        if (!h.date) return false;
+        if (state.hwFilter === 'tomorrow') return h.date === addDays(1);
+        if (state.hwFilter === 'after') return h.date === addDays(2);
+        if (state.hwFilter === 'week') {
+          var today = new Date(), day = (today.getDay() + 6) % 7;
+          var end = addDays(6 - day);
+          return h.date >= addDays(0) && h.date <= end;
+        }
+        return true;
+      }
       window.markOldHwDone = function () {
         var today = addDays(0), changed = 0;
         state.homework.forEach(function (h) {
@@ -850,17 +896,36 @@
       }
 
       function renderHomework() {
-        var actual = state.homework.filter(isActualHw);
+        var actualAll = state.homework.filter(isActualHw);
+        var actual = actualAll.filter(matchHwFilter);
         var archive = state.homework.filter(function (h) { return !isActualHw(h); });
+
+        var filters = [
+          { id: 'all', label: 'Все' },
+          { id: 'tomorrow', label: 'Завтра' },
+          { id: 'after', label: 'Послезавтра' },
+          { id: 'week', label: 'Неделя' }
+        ];
+        var fIdx = Math.max(0, filters.findIndex(function (f) { return f.id === state.hwFilter; }));
+        var filterBar = '<div class="segmented" style="margin-bottom:2px">' +
+          '<div class="segmented-thumb" style="width:calc((100% - 6px) / 4);transform:translateX(' + (fIdx * 100) + '%)"></div>' +
+          filters.map(function (f) {
+            return '<button class="segmented-btn ' + (f.id === state.hwFilter ? 'active' : '') + '" style="font-size:11px" onclick="setHwFilter(\'' + f.id + '\')">' + f.label + '</button>';
+          }).join('') +
+        '</div>';
+
         var clearBtn = archive.some(function (h) { return !h.done; })
           ? '<button class="secondary-btn" onclick="markOldHwDone()" style="margin-top:2px">Отметить всё до сегодня выполненным</button>'
           : '';
         var archHeader = archive.length
           ? '<button class="section-head" style="width:100%;padding:8px 4px" onclick="toggleHwArchive()"><span class="section-title">Архив / Прошедшие (' + archive.length + ')</span><span class="section-link">' + (state.hwArchiveOpen ? 'Скрыть' : 'Показать') + '</span></button>'
           : '';
+
+        var emptyText = state.hwFilter === 'all' ? 'На ближайшее время заданий нет' : 'На выбранный период заданий нет';
         return '<div class="tab-pane">' + pageHead('Задания', 'Актуальных не сделано: <strong class="tabular">' + pendingActualHwCount() + '</strong>') +
+          filterBar +
           clearBtn +
-          '<div class="list-stack">' + (actual.map(hwCard).join('') || emptyCard('На ближайшее время заданий нет')) + '</div>' +
+          '<div class="list-stack">' + (actual.map(hwCard).join('') || emptyCard(emptyText)) + '</div>' +
           archHeader +
           (state.hwArchiveOpen ? '<div class="list-stack">' + archive.map(hwCard).join('') + '</div>' : '') +
           '</div>';
