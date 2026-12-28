@@ -1142,6 +1142,39 @@
           document.body.appendChild(el); setTimeout(function (n) { n.remove(); }, 950, el);
         }
       }
+      function renderGradeSparkline(marks) {
+        if (!marks || marks.length < 2) return '';
+        var list = marks.slice(-15);
+        var w = 320, h = 58, padX = 10, padY = 10;
+        var pts = list.map(function (m, i) {
+          var x = padX + (i / (list.length - 1)) * (w - padX * 2);
+          var y = padY + ((5 - Math.max(2, Math.min(5, m.v))) / 3) * (h - padY * 2);
+          return { x: x, y: y, v: m.v, w: m.w };
+        });
+        var poly = pts.map(function (p) { return p.x.toFixed(1) + ',' + p.y.toFixed(1); }).join(' ');
+        var area = pts[0].x.toFixed(1) + ',' + (h - 2) + ' ' + poly + ' ' + pts[pts.length - 1].x.toFixed(1) + ',' + (h - 2);
+        var dots = pts.map(function (p, i) {
+          var isLast = i === pts.length - 1;
+          return '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="' + (isLast ? '3.8' : '2.4') + '" fill="' + (isLast ? '#fff' : '#bbb') + '" />';
+        }).join('');
+        var grid = [2, 3, 4, 5].map(function (v) {
+          var y = padY + ((5 - v) / 3) * (h - padY * 2);
+          return '<line x1="' + padX + '" y1="' + y.toFixed(1) + '" x2="' + (w - padX) + '" y2="' + y.toFixed(1) + '" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3 3" />';
+        }).join('');
+        var trend = list[list.length - 1].v - list[0].v;
+        var trendTxt = trend > 0 ? 'Рост' : (trend < 0 ? 'Спад' : 'Ровно');
+        return '<div class="glass-card" style="padding:12px 14px;margin-bottom:12px">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">' +
+          '<span style="font-size:11.5px;color:var(--text-dim)">Динамика (последние ' + list.length + ')</span>' +
+          '<span style="font-size:11.5px;font-weight:600;color:#fff">' + trendTxt + '</span></div>' +
+          '<svg viewBox="0 0 ' + w + ' ' + h + '" style="width:100%;height:' + h + 'px;display:block;overflow:visible">' +
+          grid +
+          '<polygon points="' + area + '" fill="rgba(255,255,255,0.08)" />' +
+          '<polyline points="' + poly + '" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />' +
+          dots +
+          '</svg></div>';
+      }
+
       function renderCalcSheetBody() {
         var g = state.grades[state.calcSubjectIdx];
         var baseAvg = calcAvg(g.marks), newAvg = calcAvg(g.marks, state.calcVirtual), diff = newAvg - baseAvg;
@@ -1150,10 +1183,12 @@
         var need = Math.max(0, Math.ceil((goal * weight - sum) / (5 - goal) - 1e-9));
         var tip = need ? 'До цели ' + goal.toFixed(2) + ' нужно пятёрок: ' + need : 'Цель ' + goal.toFixed(2) + ' достигнута';
         var wIdx = state.calcWeight === 2 ? 1 : 0;
+        var chart = renderGradeSparkline(g.marks.concat(state.calcVirtual));
         return '<div class="sheet-topbar"><div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1">' + iconHTML(g.subject) +
           '<div><div style="font-size:19px;font-weight:700">' + esc(g.subject) + '</div><div style="font-size:12px;color:var(--text-dim)">Калькулятор оценок</div></div></div>' + closeBtnHTML() + '</div>' +
           '<div class="glass-card" style="padding:16px;text-align:center;margin-bottom:12px"><div class="tabular" style="font-size:42px;font-weight:700;line-height:1">' + newAvg.toFixed(2) + '</div>' +
           '<div style="font-size:12.5px;color:var(--text-dim);margin-top:6px">' + (state.calcVirtual.length ? (diff >= 0 ? '+' : '') + diff.toFixed(2) + ' • ' : '') + tip + '</div></div>' +
+          chart +
           '<div class="segmented" style="margin-bottom:12px"><div class="segmented-thumb" style="width:calc((100% - 6px) / 3);transform:translateX(' + ([4, 4.5, 4.75].indexOf(goal) * 100) + '%)"></div>' +
           [4, 4.5, 4.75].map(function (t) { return '<button class="segmented-btn ' + (t === goal ? 'active' : '') + '" onclick="setGoal(' + t + ')">' + t.toFixed(2) + '</button>'; }).join('') + '</div>' +
           '<div class="segmented" style="margin-bottom:12px"><div class="segmented-thumb" style="width:calc((100% - 6px) / 2);transform:translateX(' + (wIdx * 100) + '%)"></div>' +
