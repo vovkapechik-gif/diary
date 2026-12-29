@@ -671,7 +671,7 @@
         timerSeconds: 0, lessonTotal: 2400, sliderIndex: 0, calcSubjectIdx: 0, calcWeight: 1, calcVirtual: [],
         activeSheet: null, editingNoteKey: '',
         status: 'loading', sessionStatus: 'loading', error: '', demo: false, hwArchiveOpen: false, hwFilter: 'all', gradesView: 'subjects', skipsView: 'subjects',
-        schedule: {}, scheduleByDate: {}, homework: [], grades: [], stats: {}, skips: { total: 0, excused: 0, unexcused: 0 }, weather: null,
+        schedule: {}, scheduleByDate: {}, homework: [], grades: [], quarterGrades: [], stats: {}, skips: { total: 0, excused: 0, unexcused: 0 }, weather: null,
         done: {}, goals: {}, local: [], notes: {}, info: { mode: 'evening', left: 0, total: 2400 }
       };
       var SLIDES = [];
@@ -709,6 +709,19 @@
       function shortDate(s) {
         var d = parseIsoDate(s);
         return (!d || isNaN(d)) ? '' : d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }).replace('.', '');
+      }
+      function shortDateTime(s) {
+        var raw = String(s || '').trim();
+        if (!raw) return '';
+        var datePart = shortDate(raw.slice(0, 10));
+        var timeMatch = /[T\s](\d{2}:\d{2})/.exec(raw);
+        return timeMatch ? (datePart + ' ' + timeMatch[1]) : datePart;
+      }
+      function formatGradeDates(m) {
+        var parts = [];
+        if (m.date) parts.push('за ' + shortDate(m.date));
+        if (m.posted_at) parts.push('выст. ' + shortDateTime(m.posted_at));
+        return parts.join(' • ');
       }
       function minutes(t) { var p = String(t || '').split(':'); return (+p[0] || 0) * 60 + (+p[1] || 0); }
       function normalizeGoal(val) {
@@ -771,11 +784,18 @@
               value2: null,
               weight: i === 0 ? 4 : (i === 2 ? 2 : 1),
               date: addDays(-i),
+              posted_at: addDays(-i) + 'T14:35:00',
               work_type: types[i],
               work_name: i === 0 ? 'КР №2' : '',
               comment: comments[i]
             };
           }),
+          quarter_grades: [
+            { subject: 'Алгебра', periods: [{ name: '1 четв.', value: '5' }, { name: '2 четв.', value: '4' }] },
+            { subject: 'Физика', periods: [{ name: '1 четв.', value: '4' }, { name: '2 четв.', value: '4' }] },
+            { subject: 'История', periods: [{ name: '1 четв.', value: '5' }, { name: '2 четв.', value: '5' }] },
+            { subject: 'Русский язык', periods: [{ name: '1 четв.', value: '4' }, { name: '2 четв.', value: '5' }] }
+          ],
           stats: { 'Алгебра': { avg: 5.0, count: 1, need_for_5: 0, need_for_4: 0, borderline: false } },
           skips: { total: 0, excused: 0, unexcused: 0 },
           weather: { temp: -5, description: 'Снег', code: 71, city: 'Воронеж' }
@@ -845,6 +865,9 @@
         }
         state.scheduleByDate = byDate;
 
+        state.quarterGrades = Array.isArray(data.quarter_grades)
+          ? data.quarter_grades
+          : (Array.isArray(data.period_grades) ? data.period_grades : []);
         state.stats = data.stats || {};
         state.skips = data.skips || { total: 0, excused: 0, unexcused: 0 };
         state.weather = data.weather || state.weather;
@@ -860,6 +883,7 @@
           var cleanDate = String(g.date || '').slice(0, 10);
           var meta = {
             date: cleanDate,
+            posted_at: String(g.posted_at || g.issued_at || g.created_at || g.updated_at || '').trim(),
             work_type: g.work_type || '',
             work_name: g.work_name || '',
             comment: g.comment || ''
@@ -872,6 +896,7 @@
                 v: v,
                 w: Number(g.weight) || 1,
                 date: meta.date,
+                posted_at: meta.posted_at,
                 work_type: meta.work_type,
                 work_name: meta.work_name,
                 comment: meta.comment
@@ -880,6 +905,7 @@
               s.other.push({
                 v: raw,
                 date: meta.date,
+                posted_at: meta.posted_at,
                 work_type: meta.work_type,
                 work_name: meta.work_name,
                 comment: meta.comment
@@ -1495,11 +1521,13 @@
       }
 
       function renderGrades() {
-        var viewIdx = state.gradesView === 'recent' ? 1 : 0;
+        var viewOrder = ['subjects', 'recent', 'quarters'];
+        var viewIdx = Math.max(0, viewOrder.indexOf(state.gradesView));
         var switcher = '<div class="segmented" style="margin-bottom:2px">' +
-          '<div class="segmented-thumb" style="width:calc((100% - 6px) / 2);transform:translateX(' + (viewIdx * 100) + '%)"></div>' +
+          '<div class="segmented-thumb" style="width:calc((100% - 6px) / 3);transform:translateX(' + (viewIdx * 100) + '%)"></div>' +
           '<button class="segmented-btn ' + (viewIdx === 0 ? 'active' : '') + '" onclick="setGradesView(\'subjects\')">Предметы</button>' +
           '<button class="segmented-btn ' + (viewIdx === 1 ? 'active' : '') + '" onclick="setGradesView(\'recent\')">Последние</button>' +
+          '<button class="segmented-btn ' + (viewIdx === 2 ? 'active' : '') + '" onclick="setGradesView(\'quarters\')">Четвертные</button>' +
         '</div>';
 
         var bodyHtml;
@@ -1507,10 +1535,10 @@
           var flat = [];
           state.grades.forEach(function (g, subjIdx) {
             g.marks.forEach(function (m) {
-              flat.push({ subjIdx: subjIdx, subject: g.subject, v: m.v, w: m.w, isNum: true, date: m.date || '', work_type: m.work_type || '', work_name: m.work_name || '', comment: m.comment || '' });
+              flat.push({ subjIdx: subjIdx, subject: g.subject, v: m.v, w: m.w, isNum: true, date: m.date || '', posted_at: m.posted_at || '', work_type: m.work_type || '', work_name: m.work_name || '', comment: m.comment || '' });
             });
             g.other.forEach(function (m) {
-              flat.push({ subjIdx: subjIdx, subject: g.subject, v: m.v, w: 1, isNum: false, date: m.date || '', work_type: m.work_type || '', work_name: m.work_name || '', comment: m.comment || '' });
+              flat.push({ subjIdx: subjIdx, subject: g.subject, v: m.v, w: 1, isNum: false, date: m.date || '', posted_at: m.posted_at || '', work_type: m.work_type || '', work_name: m.work_name || '', comment: m.comment || '' });
             });
           });
           flat.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
@@ -1532,12 +1560,14 @@
             bodyHtml = groups.map(function (grp) {
               var rows = grp.items.map(function (m) {
                 var work = [m.work_type, m.work_name].filter(Boolean).join(' • ');
+                var dateLine = formatGradeDates(m);
                 var badge = m.isNum ? markHTML(m.v, m.w) : '<span class="mark-badge">' + esc(m.v) + '</span>';
                 return '<button class="item-card glass-card pressable" onclick="openCalcSheet(' + m.subjIdx + ')">' +
                   '<div class="item-left">' + iconHTML(m.subject) +
                   '<div style="min-width:0">' +
                     '<div class="item-title">' + esc(m.subject) + '</div>' +
                     (work ? '<div class="item-sub">' + esc(work) + '</div>' : '') +
+                    (dateLine ? '<div class="item-sub tabular" style="opacity:.72;font-size:11px">' + esc(dateLine) + '</div>' : '') +
                     (m.comment ? '<div class="mark-hist-comment" style="margin-top:4px">' + esc(m.comment) + '</div>' : '') +
                   '</div></div>' +
                   badge +
@@ -1547,6 +1577,30 @@
                 '<div class="section-head"><span class="section-title" style="font-size:13px;color:var(--text-dim);font-weight:600">' + esc(grp.label) + '</span></div>' +
                 rows +
               '</section>';
+            }).join('');
+          }
+        } else if (state.gradesView === 'quarters') {
+          if (!state.quarterGrades.length) {
+            bodyHtml = emptyCard('Четвертные оценки пока не передаются сервером');
+          } else {
+            bodyHtml = state.quarterGrades.map(function (q) {
+              var pills = (q.periods || []).map(function (p) {
+                var v = Number(p.value);
+                var badgeHtml = (v >= 2 && v <= 5 && v % 1 === 0)
+                  ? markHTML(v, 1)
+                  : '<span class="mark-badge">' + esc(p.value) + '</span>';
+                return '<div style="display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:10px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.08)">' +
+                  '<span style="font-size:11.5px;color:var(--text-dim)">' + esc(p.name) + '</span>' +
+                  badgeHtml +
+                '</div>';
+              }).join('');
+              return '<div class="glass-card snow-surface" style="padding:15px">' +
+                '<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">' +
+                  iconHTML(q.subject) +
+                  '<span style="font-size:15px;font-weight:600">' + esc(q.subject) + '</span>' +
+                '</div>' +
+                '<div style="display:flex;flex-wrap:wrap;gap:8px">' + (pills || '<span class="item-sub">Нет итогов</span>') + '</div>' +
+              '</div>';
             }).join('');
           }
         } else {
@@ -1570,7 +1624,7 @@
           bodyHtml = cards || emptyCard('Оценок пока нет');
         }
 
-        var sub = state.gradesView === 'recent' ? 'Лента оценок по дате' : 'Нажми на предмет для калькулятора и деталей';
+        var sub = state.gradesView === 'recent' ? 'Лента оценок по дате' : (state.gradesView === 'quarters' ? 'Итоговые оценки по четвертям' : 'Нажми на предмет для калькулятора и деталей');
         return '<div class="tab-pane">' + pageHead('Оценки', sub, '<div class="avg-pill tabular">★ ' + overallAvg() + '</div>') +
           switcher +
           '<div class="list-stack">' + bodyHtml + '</div></div>';
@@ -1935,7 +1989,7 @@
 
       function markDetailsHTML(m) {
         var title = [m.work_type, m.work_name].filter(Boolean).join(' • ') || 'Оценка';
-        var sub = m.date ? shortDate(m.date) : '';
+        var sub = formatGradeDates(m);
         return '<div class="mark-hist-row">' +
           (typeof m.v === 'number' ? markHTML(m.v, m.w) : '<span class="mark-badge">' + esc(m.v) + '</span>') +
           '<div class="mark-hist-meta">' +
