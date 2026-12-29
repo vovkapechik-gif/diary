@@ -1541,7 +1541,11 @@
               flat.push({ subjIdx: subjIdx, subject: g.subject, v: m.v, w: 1, isNum: false, date: m.date || '', posted_at: m.posted_at || '', work_type: m.work_type || '', work_name: m.work_name || '', comment: m.comment || '' });
             });
           });
-          flat.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
+          flat.sort(function (a, b) {
+            var ka = String(a.posted_at || a.date || '');
+            var kb = String(b.posted_at || b.date || '');
+            return kb.localeCompare(ka) || String(b.date || '').localeCompare(String(a.date || ''));
+          });
 
           if (!flat.length) {
             bodyHtml = emptyCard('Оценок пока нет');
@@ -1549,7 +1553,7 @@
             var todayIso = addDays(0), yestIso = addDays(-1);
             var groups = [], groupMap = {};
             flat.forEach(function (item) {
-              var key = item.date || 'unknown';
+              var key = (item.posted_at ? item.posted_at.slice(0, 10) : item.date) || 'unknown';
               if (!groupMap[key]) {
                 var label = key === todayIso ? 'Сегодня' : (key === yestIso ? 'Вчера' : (key === 'unknown' ? 'Без даты' : shortDate(key)));
                 groupMap[key] = { key: key, label: label, items: [] };
