@@ -1561,12 +1561,15 @@
               }
               groupMap[key].items.push(item);
             });
+            window._recentFlat = [];
             bodyHtml = groups.map(function (grp) {
               var rows = grp.items.map(function (m) {
+                var flatIdx = window._recentFlat.length;
+                window._recentFlat.push(m);
                 var work = [m.work_type, m.work_name].filter(Boolean).join(' • ');
-                var dateLine = formatGradeDates(m);
+                var dateLine = m.posted_at ? ('Выставлена: ' + shortDateTime(m.posted_at)) : (m.date ? ('Урок: ' + shortDate(m.date)) : '');
                 var badge = m.isNum ? markHTML(m.v, m.w) : '<span class="mark-badge">' + esc(m.v) + '</span>';
-                return '<button class="item-card glass-card pressable" onclick="openCalcSheet(' + m.subjIdx + ')">' +
+                return '<button class="item-card glass-card pressable" onclick="openGradeDetailSheet(' + flatIdx + ')">' +
                   '<div class="item-left">' + iconHTML(m.subject) +
                   '<div style="min-width:0">' +
                     '<div class="item-title">' + esc(m.subject) + '</div>' +
@@ -2129,6 +2132,38 @@
           '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="secondary-btn" onclick="resetCalc()">Сбросить</button><button class="primary-btn" onclick="closeSheet()">Готово</button></div>' +
           histBlock;
       }
+      window.openGradeDetailSheet = function (flatIdx) {
+        var m = (window._recentFlat || [])[flatIdx];
+        if (!m) return;
+        var badge = m.isNum ? markHTML(m.v, m.w) : '<span class="mark-badge">' + esc(m.v) + '</span>';
+        var work = [m.work_type, m.work_name].filter(Boolean).join(' • ');
+        var postedStr = m.posted_at ? shortDateTime(m.posted_at) : 'Не зафиксирована (старая оценка или API не отдаёт время)';
+        var lessonStr = m.date ? shortDate(m.date) : 'Не указана';
+        var html =
+          '<div class="sheet-head" style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px">' +
+            '<div style="display:flex;align-items:center;gap:10px;min-width:0">' +
+              iconHTML(m.subject) +
+              '<div style="min-width:0"><div class="item-title" style="font-size:17px">' + esc(m.subject) + '</div>' +
+                (work ? '<div class="item-sub">' + esc(work) + '</div>' : '') +
+              '</div>' +
+            '</div>' +
+            badge +
+          '</div>' +
+          '<div class="glass-card" style="padding:14px;display:flex;flex-direction:column;gap:10px;margin-bottom:14px">' +
+            '<div style="display:flex;justify-content:space-between;gap:12px;font-size:14px">' +
+              '<span style="opacity:.7">За какую дату стоит</span>' +
+              '<strong class="tabular">' + esc(lessonStr) + '</strong>' +
+            '</div>' +
+            '<div style="display:flex;justify-content:space-between;gap:12px;font-size:14px">' +
+              '<span style="opacity:.7">Когда выставлена</span>' +
+              '<strong class="tabular" style="text-align:right">' + esc(postedStr) + '</strong>' +
+            '</div>' +
+            (m.isNum ? '<div style="display:flex;justify-content:space-between;gap:12px;font-size:14px"><span style="opacity:.7">Вес оценки</span><strong class="tabular">×' + esc(String(m.w || 1)) + '</strong></div>' : '') +
+            (m.comment ? '<div style="border-top:1px solid rgba(255,255,255,.08);padding-top:8px;font-size:13px"><div style="opacity:.7;margin-bottom:4px">Комментарий</div><div>' + esc(m.comment) + '</div></div>' : '') +
+          '</div>' +
+          '<button class="btn-primary pressable" style="width:100%" onclick="openCalcSheet(' + m.subjIdx + ')">Открыть калькулятор по предмету</button>';
+        showSheet('grade-detail', html);
+      };
       window.openCalcSheet = function (idx) {
         if (!state.grades[idx]) return;
         state.calcSubjectIdx = idx; state.calcVirtual = []; state.calcWeight = 1;
